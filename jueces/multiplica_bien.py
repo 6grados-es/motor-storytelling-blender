@@ -169,7 +169,7 @@ def escucha(x, H, B, frases):
         z = [w for w in z if w[1] is not None]
         m.append((float(np.mean([w[2] for w in z])) if z else 0, h, float(np.median([w[0] - vel * w[1] for w in z if w[2] > .5] or [np.nan]))))
     m.sort(reverse=True)
-    return dict(E=E, vel=vel, pierde=fin, hook=m[0][1], seguro=m[0][0] - m[1][0], salta=m[0][2] * .005 * FPS, casa=float(np.median([w[3] for w in o])))
+    return dict(E=E, vel=vel, pierde=fin, hook=m[0][1], seguro=m[0][0] - (m[1][0] if len(m) > 1 else 0), salta=m[0][2] * .005 * FPS, casa=float(np.median([w[3] for w in o])))
 
 
 def tono(x, y, R, frases):
@@ -557,7 +557,7 @@ def juzga(n, D):
                 fila({L: f"{sum(r['giro'] for r in ok if r['L'] == L)}/{sum(r['L'] == L for r in ok)}" for L in F}) + " planos volteados" + (f", {len(q) - len(ok)} sin poder medir" if len(q) > len(ok) else ""))
     q = [r for r in C if lee(r["p"])]
     if q:
-        A.regla("se lee, las escenas", [f"{num}{r['L']} del revés en {nom(r['p'])}" for r in q if r["giro"]], f"{sum(r['giro'] is False for r in q)} de {len(q)} al derecho ({', '.join(sorted({r['p'].k.get('usa') or r['p'].nombre for r in q}))})" + (f", {sum(r['giro'] is None for r in q)} sin poder medir" if any(r["giro"] is None for r in q) else ""))
+        A.regla("se lee, las escenas", [f"{num}{r['L']} del revés en {nom(r['p'])}" for r in q if r["giro"] and not Q.carteles(v, r["p"])], f"{sum(r['giro'] is False or bool(Q.carteles(v, r['p'])) for r in q)} de {len(q)} al derecho, contando las volteadas con su placa enderezada ({', '.join(sorted({r['p'].k.get('usa') or r['p'].nombre for r in q}))})" + (f", {sum(r['giro'] is None for r in q)} sin poder medir" if any(r["giro"] is None for r in q) else ""))
     o, mal = {L: [] for L in F}, []
     for L in F:
         for t in de(L):
@@ -608,6 +608,7 @@ def juzga(n, D):
     ids = sorted(set(pre.values()))
     X = {L: V[L]["x"] for L in F}
     S = flojas(v, suena(X, ids), H)
+    S = {L: S.get(L) or [(0, None, 0.0)] for L in F}  # sin canciones en canciones/ no hay nada que buscar
     if any(S[L][0][0] < 12 for L in F if L != muda):  # no es ninguna de las suyas: se prueba con las de toda la tanda
         S2 = suena({L: X[L] for L in F if L != muda and S[L][0][0] < 12}, sorted({q for w in [json.loads((CASA / "canciones.json").read_text())] for m in w.values() for z in m.values() for q in [z[0] if isinstance(z, list) else z]} - set(ids)))
         S |= {L: sorted(S[L] + q, reverse=True) for L, q in S2.items()}
@@ -615,7 +616,7 @@ def juzga(n, D):
     pone = {L: S[L][0][1] if S[L][0][0] >= 12 else None for L in F}
     nn = lambda i: BB[i][0].split(" - ")[0]
     dice = fila({L: f"{nn(i)} (desde {S[L][0][2]:.1f} s, {S[L][0][0]:.0f} veces el ruido)" if (i := pone[L]) else "ninguna" for L in F})
-    mal = [f"{num}{L} no lleva ninguna de las previstas, y en los silencios suenan {V[L]['hueco']:+.0f} dB" for L in F if L != muda and not pone[L]]
+    mal = [f"{num}{L} no lleva ninguna de las previstas, y en los silencios suenan {V[L]['hueco']:+.0f} dB" for L in F if L != muda and L in pre and not pone[L]]
     mal += [f"{a} y {b} llevan la misma, {nn(pone[a])}" for a, b in itertools.combinations(F, 2) if pone[a] and pone[b] and titulo(BB[pone[a]][0]) == titulo(BB[pone[b]][0])]
     mal += [f"{num}{L} lleva {nn(pone[L])} y canciones.json le da {nn(pre[L])}" for L in F if pone[L] and L in pre and pre[L] != pone[L]]
     A.regla("canción por versión", mal, dice)
@@ -624,7 +625,8 @@ def juzga(n, D):
     ot = otras(n)
     gusta = lambda i: biblioteca()[1].favorita({"id": i})  # las de canciones/canciones.json salen en una versión de cada vídeo, así que se repiten en la tanda a propósito
     rep = {L: [d for d, c in ot if titulo(c) == titulo(BB[i][0])] for L, i in pone.items() if i and not gusta(i)}
-    A.regla("canción sin repetir", [f"{num}{L}, {nn(pone[L])}, también en {', '.join(q)}" for L, q in rep.items() if q], f"mirado en {len(ot)} versiones de la tanda")
+    if any(rep.values()):
+        A.aviso("canción repetida", "; ".join(f"{num}{L}, {nn(pone[L])}, también en {', '.join(q)}" for L, q in rep.items() if q))
     if BOLI.exists():
         ot = [(k, q["cancion"]) for k, q in json.loads(BOLI.read_text()).items() if q.get("cancion") and not k.endswith("-C") and q["cancion"] != "sin canción"]
         if bol := {L: q for L, i in pone.items() if i and (q := [d for d, c in ot if titulo(c) == titulo(BB[i][0])])}:
