@@ -1,0 +1,7 @@
+#!/bin/zsh
+# La orden del motor. Sin nada detrás, enseña lo que sabe hacer. La primera vez: ./maqueta instala
+cd "${0:A:h}" || exit 1
+export PATH="/opt/homebrew/bin:$PATH"  # recién puesto Homebrew, la Terminal aún no lo conoce
+[[ $1 == instala ]] && exec bash instalar.sh
+[[ -x .venv/bin/python ]] || { echo "Este Mac aún no está listo. Primero:  ./maqueta instala"; exit 1; }
+exec .venv/bin/python -B maqueta.py "$@"

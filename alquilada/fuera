@@ -1,0 +1,663 @@
+#!/usr/bin/env python3
+"""fuera: rodar las escenas en una o varias máquinas alquiladas con tarjeta NVIDIA, y traer las fotos para que `./maqueta rueda` las limpie aquí.
+
+  fuera lista  VIDEO[,OTRO] [ESCENA …]                         lo que se subiría, fichero a fichero, con su tamaño. No conecta con nada
+  fuera prueba VIDEO ESCENA --maquina USUARIO@HOST:PUERTO       diez fotos: segundos por foto, tiempo y precio de cada vídeo, y comparación con las del Mac
+  fuera rueda  VIDEO[,OTRO] [ESCENA …] --maquina … [--maquina …]  todo lo que falte. Si se corta, la misma orden sigue por donde iba
+  fuera mira   VIDEO ESC[,ESC2] [0 .5 1] --maquina …              lo de `./maqueta mira`, allí. No se llama a mano: con la máquina apuntada en `.maquina`, `./maqueta mira`, `foto` y `prueba` van solas
+  fuera encaja VIDEO[,OTRO]                                     mete en rodaje/ lo que ya se haya traído (`rueda` lo hace al acabar)
+
+  --precio 0.35   lo que cuesta la hora de CADA máquina, para decir lo que se lleva gastado      --llave FICHERO   la clave SSH, si no es la de siempre
+  --por-tarjeta 2 dos escenas a la vez en cada tarjeta      MUESTRAS=12 delante, para los sitios (de serie, 8)
+
+La máquina: Linux x86_64 (Ubuntu 22.04 o más nuevo), una o varias RTX, entrada por SSH como root, 20 GB de disco y, si es un contenedor, NVIDIA_DRIVER_CAPABILITIES=all (sin eso no hay OptiX y va con CUDA).
+No alquila ni apaga nada: la máquina se crea y se borra en la web de quien la alquile. Del motor bueno solo lee, menos las fotos que deja en rodaje/VIDEO/ESCENA/_crudo con su huella.
+"""
+import argparse
+import contextlib
+import fcntl
+import functools
+import importlib.machinery
+import importlib.util
+import io
+import json
+import os
+import queue
+import re
+import shutil
+import statistics
+import subprocess
+import sys
+import tarfile
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+AQUI = Path(__file__).resolve().parent
+sys.path.insert(0, str(AQUI))
+import paquete  # noqa: E402
+
+CASA = paquete.CASA
+TRAE = Path(os.environ.get("TRAE", AQUI / "trae"))
+RODAJE = Path(os.environ.get("RODAJE", CASA / "rodaje"))
+ALLI = "rodaje"  # la carpeta de la máquina, dentro de su casa
+VERSION, SHA = "5.3.0", "dacb8264197a3f7fda6001285a5a506fc97ee943881261c2c3bd63c882f22e05"  # la huella que publica blender.org (blender-5.3.0.sha256)
+URL = f"https://download.blender.org/release/Blender{VERSION[:3]}/blender-{VERSION}-linux-x64.tar.xz"
+LIMPIA = os.environ.get("LIMPIA", "1") == "1"  # LIMPIA=0: baja las crudas y se limpian en el Mac (hace falta si una escena se reparte entre dos máquinas)
+CALLADA = 600  # segundos sin decir nada: se da por colgada
+
+l = importlib.machinery.SourceFileLoader("maqueta", str(CASA / "maqueta.py"))
+M = importlib.util.module_from_spec(importlib.util.spec_from_loader("maqueta", l))
+l.exec_module(M)
+di = lambda *a: print(time.strftime("%H:%M:%S"), *a, flush=True)
+minutos = lambda s: f"{s / 60:.0f} min" if s >= 90 else f"{s:.0f} s"
+
+
+# ── lo que hay que rodar ───────────────────────────────────────────────
+class Escena:
+    def __init__(self, n, v, e, pide=0):
+        self.pide = pide  # las muestras de este vídeo, si no son las de siempre
+        self.n, self.v, self.e, self.N = n, v, e, round(e.largo * 30)
+        self.d = RODAJE / n / e.nombre
+        ya = M.rodada_con(v, e, self.d / "huella.txt")
+        self.valen, self.mu = bool(ya), ya or pide or M.MUESTRAS  # lo empezado en el Mac se acaba con sus mismas muestras
+        self.h = M.huella(v, e, self.mu)
+        self.limpia = LIMPIA and self.mu < 20  # la máquina quita también el parpadeo del grano, y baja solo la foto acabada
+        self.sal = self.d / "_crudo" if self.mu < 20 and not self.limpia else self.d
+        self.trae = TRAE / n / (f"{e.nombre}-{self.h[:8]}" + "-limpia" * self.limpia)
+        self.alli = f"crudas/{n}/{e.nombre}-{self.h[:8]}"
+        self.baja = f"limpias/{n}/{e.nombre}-{self.h[:8]}" if self.limpia else self.alli
+        self.entera = self.valen and all((self.d / f"{f:04d}.png").exists() for f in range(self.N))
+        self.mal = None
+
+    def hecha(self, f):
+        q = f"{f:04d}.png"
+        if self.limpia:  # limpiar una foto pide sus vecinas crudas: o está la escena entera, o se rueda entera
+            return self.entera or (self.trae / q).exists()
+        return (self.trae / q).exists() or self.valen and ((self.d / q).exists() or (self.sal / q).exists())
+
+    def falta(self):
+        return [f for f in range(self.N) if not self.hecha(f)]
+
+    def encargo(self, fs, **k):
+        return M.encargo(self.v, self.e, ancho=M.ANCHO, muestras=self.mu, fotogramas=fs, motas=self.mu >= 20, **{"sal": self.alli, **k}) | {"fichero": f"videos/{self.n}/escenas.py"}
+
+
+def abre(n):
+    """El vídeo tal como está ahora mismo, con el código de cada escena leído una sola vez (la huella lo pide decenas de veces)."""
+    v = M.video(n)
+    v.fuente = functools.lru_cache(None)(v.fuente)
+    return v
+
+
+def escenas(videos, nombres=()):
+    o = []
+    for n in videos.split(","):
+        n, _, mu = n.partition("@")  # VIDEO@12: ese vídeo, a 12 muestras
+        v = abre(n)
+        for q in nombres:
+            v.escena(q)
+        o += [Escena(n, v, e, int(mu or 0)) for e in v.lista if not nombres or e.nombre in nombres]
+    return o
+
+
+def paquetes(es):
+    """Todo lo que se sube para esas escenas, ya revisado: si hay algo que no sea de una escena, se para aquí."""
+    L = {}
+    for n in dict.fromkeys(e.n for e in es):
+        L.update(paquete.lista(n, {e.e.funcion for e in es if e.n == n}))
+    if mal := paquete.revisa(L):
+        raise SystemExit("NO SE SUBE NADA:\n  " + "\n  ".join(mal))
+    return L
+
+
+# ── la máquina ─────────────────────────────────────────────────────────
+class Corte(Exception):
+    """Se ha ido la conexión: se vuelve a intentar."""
+
+
+class Maquina:
+    def __init__(self, quien, llave=None):
+        m = re.fullmatch(r"(?:([\w.-]+)@)?([\w.-]+)(?::(\d+))?", quien)
+        if not m:
+            raise SystemExit(f"no entiendo la máquina «{quien}»: es USUARIO@HOST:PUERTO")
+        self.quien, self.tarjetas, self.cerrojo, self.limpiando = quien, [], threading.Lock(), threading.Lock()
+        self.orden = [os.environ.get("SSH", "ssh"), "-T", "-a", "-x", "-p", m[3] or "22", *(["-i", str(Path(llave).expanduser()), "-o", "IdentitiesOnly=yes"] if llave else []),
+                      *(x for o in ("BatchMode=yes", "ConnectTimeout=20", "ServerAliveInterval=15", "ServerAliveCountMax=4", "StrictHostKeyChecking=accept-new", f"UserKnownHostsFile={AQUI / 'conocidas'}") for x in ("-o", o)), f"{m[1] or 'root'}@{m[2]}"]
+
+    def abre(self, orden, **k):
+        return subprocess.Popen([*self.orden, orden], stdin=subprocess.PIPE, stdout=subprocess.PIPE, **k)
+
+    def corre(self, orden, entra=b""):
+        p = self.abre(orden, stderr=subprocess.PIPE)
+        o, e = p.communicate(entra)
+        if p.returncode == 255:
+            raise Corte(e.decode(errors="replace").strip()[-300:])
+        return p.returncode, o.decode(errors="replace"), e.decode(errors="replace")
+
+    def prepara(self):
+        t = time.time()
+        self.corre("pkill -f 'rodar.py -- @trabajo[s]/([^m]|m[^i])' || true")  # lo que quedara de una vez que se cortó
+        c, o, e = self.corre(f'sh -s "$HOME/{ALLI}" {URL} {SHA}', (AQUI / "prepara.sh").read_bytes())
+        for x in o.splitlines():
+            if x.startswith("TARJETA"):
+                self.tarjetas.append(x.split(",")[0].split()[1])
+            if x != "LISTA":
+                di(f"{self.quien}: {x}")
+        if c or "LISTA" not in o or not self.tarjetas:
+            raise SystemExit(f"{self.quien} no está lista:\n{e[-800:]}")
+        di(f"{self.quien}: lista en {minutos(time.time() - t)}, {len(self.tarjetas)} tarjeta(s)")
+
+    def sube(self, L):
+        """Manda solo lo que allí no esté igual."""
+        L = {**L, "motor/rodar.py": AQUI / "rodar.py"}
+        no = "\n".join(paquete.no_van(L)).encode()
+        c, o, _ = self.corre(f'mkdir -p {ALLI} && cd {ALLI} && while IFS= read -r f; do [ -f "$f" ] && md5sum "$f"; done; true', "".join(f"{k}\n" for k in L).encode())
+        hay = {q[34:].strip(): q[:32] for q in o.splitlines()}
+        va = {k: f for k, f in L.items() if hay.get(k) != paquete.md5(f)}
+        t, b = time.time(), sum(f.stat().st_size for f in va.values())
+        p = self.abre(f"tar -xf - -C {ALLI}", stderr=subprocess.DEVNULL)
+        try:
+            with tarfile.open(fileobj=p.stdin, mode="w|") as z:
+                for k, f in [*va.items(), ("no-subido.txt", None)]:
+                    i = tarfile.TarInfo(k)
+                    x = f.read_bytes() if f else no
+                    i.size, i.mode, i.mtime = len(x), 0o644, int(time.time())
+                    z.addfile(i, io.BytesIO(x))
+            p.stdin.close()
+        except BrokenPipeError:
+            pass
+        if p.wait():
+            raise Corte("se ha cortado la subida")
+        if any(k.startswith("sistema/") for k in L):
+            S = "/System/Library/Fonts"
+            c, _, e = self.corre(f'[ -e {S}/Supplemental ] || {{ Y=""; [ "$(id -u)" = 0 ] || Y="sudo -n"; $Y mkdir -p {S} && $Y ln -sfn "$HOME/{ALLI}/sistema{S}/Supplemental" {S}/Supplemental; }}')
+            if c:
+                raise SystemExit(f"{self.quien}: no puedo dejar los tipos de letra en {S} (hace falta ser root): {e[-200:]}")
+        di(f"{self.quien}: subidos {len(va)} de {len(L)} ficheros, {b / 1e6:.0f} MB en {minutos(time.time() - t)}")
+        return b, time.time() - t
+
+    def rueda(self, tarjeta, q, nombre, oye=lambda s: None):
+        """Un arranque de Blender. Devuelve (segundos hasta la primera foto, [segundos de cada foto], fallo o None)."""
+        j = f"trabajos/{nombre}.json"
+        p = self.abre(f"cd {ALLI} && cat > {j} && CUDA_VISIBLE_DEVICES={tarjeta} exec blender/blender -b --factory-startup -P motor/rodar.py -- @{j} 2>&1 </dev/null", stderr=subprocess.DEVNULL)
+        t, ult, tz, antes, fallo, viva = time.time(), [time.time()], [], 0, [], True
+
+        def perro():
+            while p.poll() is None:
+                time.sleep(2)
+                if time.time() - ult[0] > CALLADA:
+                    fallo.append(f"cortado: {CALLADA / 60:.0f} minutos sin decir nada\n")
+                    p.kill()
+        threading.Thread(target=perro, daemon=True).start()
+        try:
+            p.stdin.write(json.dumps(q).encode())
+            p.stdin.close()
+        except BrokenPipeError:
+            pass
+        for x in p.stdout:
+            x, ult[0] = x.decode(errors="replace"), time.time()
+            if x.startswith("FOTO"):
+                tz.append(float(x.split()[2]))
+                antes = antes or time.time() - t - tz[0]
+                oye(tz[-1])
+            elif x.startswith("TARJETA"):
+                di(f"{self.quien}: {x.strip()}") if not getattr(self, "dicha", 0) else None
+                self.dicha = 1
+            elif "HIPEW" in x:  # solo dice que no hay bibliotecas de AMD, que aquí no hacen falta
+                pass
+            elif fallo or "Traceback" in x or "Error" in x or "en esta escena" in x:
+                fallo.append(x)
+        c = p.wait()
+        if c == 255 and not fallo:
+            raise Corte("se ha cortado mientras rodaba")
+        return antes, tz, "".join(fallo[:30]) or (f"Blender ha acabado con el código {c}" if c else None)
+
+    def pon_limpieza(self):
+        """El mismo `calma.py` del motor y las mismas versiones de OpenCV y numpy que en el Mac."""
+        v = subprocess.run([str(M.PY), "-c", "import importlib.metadata as m; print(m.version('opencv-python-headless'), m.version('numpy'))"], capture_output=True, text=True, check=True).stdout.split()
+        b = io.BytesIO()
+        with tarfile.open(fileobj=b, mode="w") as z:
+            for x in (CASA / "motor/calma.py", CASA / "motor/intermedias.py", AQUI / "limpia_alli.py"):
+                z.add(x, x.name)
+        c, o, e = self.corre(f"mkdir -p {ALLI}/limpia && cd {ALLI}/limpia && tar -xf - --no-same-owner && {{ [ -x .v/bin/python ] || python3 -m venv .v; }} && .v/bin/pip -q install opencv-python-headless=={v[0]} numpy=={v[1]} && .v/bin/python -c 'import cv2, numpy; print(\"LISTA\", cv2.__version__)'", b.getvalue())
+        if "LISTA" not in o:
+            raise SystemExit("no se ha podido poner la limpieza: " + (o + e)[-400:])
+
+    def limpia(self, e):
+        """Devuelve si la escena está limpia entera. Si todavía le faltan crudas de otra tanda, no hace nada."""
+        with self.limpiando:
+            c, o, x = self.corre(f"cd {ALLI}/limpia && nice -n 5 .v/bin/python limpia_alli.py ../{e.alli} ../{e.baja} {e.N}")
+        if "FALTAN" in o or not ("LIMPIA" in o or "A MEDIAS" in o):
+            raise Corte("no se ha podido limpiar " + e.e.nombre + ": " + (o + x)[-300:])
+        return "LIMPIA" in o
+
+    def trae(self, es):
+        """Las fotos acabadas que aquí no estén. La máquina es de otro: solo se acepta una foto PNG del tamaño que toca y con el nombre que toca."""
+        with self.cerrojo:
+            D = {e.baja: e for e in es if not e.entera}
+            if not D:
+                return 0, 0
+            c, o, _ = self.corre(f"cd {ALLI} && find {' '.join(D)} -type f -name '[0-9]*.png' 2>/dev/null; true")
+            quiere = {}
+            for x in o.splitlines():
+                d, _, f = x.rpartition("/")
+                if d in D and re.fullmatch(r"\d{4}\.png", f) and int(f[:4]) < D[d].N and not (D[d].trae / f).exists():
+                    quiere[x] = D[d].trae / f
+            if not quiere:
+                return 0, 0
+            p = self.abre(f"cd {ALLI} && tar -cf - -T -", stderr=subprocess.DEVNULL)
+            p.stdin.write("".join(f"{x}\n" for x in quiere).encode())
+            p.stdin.close()
+            k = b = 0
+            try:
+                with tarfile.open(fileobj=p.stdout, mode="r|") as z:
+                    for i in z:
+                        o = quiere.get(i.name)
+                        if not o or not i.isfile() or i.size > 30e6:
+                            continue
+                        x = z.extractfile(i).read()
+                        if x[:8] != b"\x89PNG\r\n\x1a\n" or x[-8:-4] != b"IEND" or (int.from_bytes(x[16:20]), int.from_bytes(x[20:24])) != (M.ANCHO, M.ANCHO * 16 // 9):
+                            di("OJO: no es una foto buena,", i.name)
+                            continue
+                        o.parent.mkdir(parents=True, exist_ok=True)
+                        q = o.with_name("." + o.name)
+                        q.write_bytes(x)
+                        q.replace(o)
+                        k, b = k + 1, b + len(x)
+            except (tarfile.TarError, EOFError):
+                raise Corte("se ha cortado al traer las fotos")
+            finally:
+                p.stdout.close()
+                p.wait()
+            return k, b
+
+
+def insiste(f, *a, veces=6):
+    for k in range(veces):
+        try:
+            return f(*a)
+        except Corte as e:
+            di("se ha cortado, espero y sigo:", e)
+            time.sleep(min(60, 5 * 2 ** k) * float(os.environ.get("ESPERA", 1)))
+    raise Corte("no vuelve")
+
+
+# ── las órdenes ────────────────────────────────────────────────────────
+def lista(a):
+    es = escenas(a.video, a.escenas)
+    L = paquetes(es)
+    G = {}
+    for k, f in L.items():
+        g = "/".join(k.split("/")[:3 if k.startswith("activos/") else 1])
+        G.setdefault(g, []).append(f.stat().st_size)
+        if a.todo:
+            print(f"{f.stat().st_size / 1e6:8.2f} MB  {k}")
+    for g, z in sorted(G.items(), key=lambda q: -sum(q[1])):
+        print(f"{sum(z) / 1e6:8.2f} MB  {g}  ({len(z)} ficheros)")
+    F = [len(e.falta()) for e in es]
+    print(f"{sum(f.stat().st_size for f in L.values()) / 1e6:8.1f} MB en {len(L)} ficheros, para {sum(map(bool, F))} escenas y {sum(F)} fotos que faltan. Todo está en lo permitido: código de las escenas, texturas, modelos, luces, tipos y dibujos.")
+    print("         No va nunca la cara, la voz ni el bruto, ni guion.py, ni rodaje/, ni salida/. De lo que se dice van solo las palabras de cada escena con su segundo.")
+
+
+def encaja(a, es=None):
+    """Lo traído, a rodaje/VIDEO/ESCENA/_crudo con su huella: el siguiente `./maqueta rueda` ve que está rodado y solo lo limpia."""
+    es, listas = es or escenas(a.video, a.escenas), {}
+    vivos = subprocess.run(["pgrep", "-fl", "maqueta.*rueda"], capture_output=True, text=True).stdout
+    for e in es:
+        hay = sorted(e.trae.glob("[0-9]*.png")) if e.trae.is_dir() else []
+        if not hay:
+            continue
+        v = abre(e.n)
+        ahora = next((Escena(e.n, v, q, e.pide) for q in v.lista if q.nombre == e.e.nombre), None)
+        if ahora is None or ahora.h != e.h:
+            print(f"{e.n}/{e.e.nombre}: el código ha cambiado mientras se rodaba. Lo traído se queda en {e.trae}")
+        elif e.falta():
+            print(f"{e.n}/{e.e.nombre}: faltan {len(e.falta())} fotos, no se toca")
+        elif re.search(rf"maqueta(?:\.py)? rueda {re.escape(e.n)}( |$)", vivos, re.M):
+            print(f"{e.n}/{e.e.nombre}: el Mac está rodando ese vídeo ahora. Cuando acabe: fuera encaja {e.n}")
+        else:
+            if not e.valen and any(e.d.glob("[0-9]*.png")):  # había otra versión de la escena: se guarda, no se borra
+                v = RODAJE / e.n / "_antes" / f"{e.e.nombre}-{time.strftime('%d%H%M%S')}"
+                v.parent.mkdir(parents=True, exist_ok=True)
+                e.d.rename(v)
+            if not e.valen and e.sal.is_dir():  # crudas a medias de otra versión
+                for x in e.sal.glob("[0-9]*.png"):
+                    x.unlink()
+            e.sal.mkdir(parents=True, exist_ok=True)
+            for x in hay:
+                os.replace(x, e.sal / x.name)
+            (e.d / "huella.txt").write_text(e.h)
+            shutil.rmtree(e.trae)
+            listas.setdefault(e.n, []).append(e.e.nombre)
+    for n, q in listas.items():
+        if LIMPIA:
+            print(f"{n}: {len(q)} escenas en su sitio, ya limpias")
+            continue
+        print(f"{n}: {len(q)} escenas en su sitio. Ahora, para limpiarlas aquí (procesador, sin gráfica):\n   cd {CASA} && " + (f"MUESTRAS={M.MUESTRAS} " if M.MUESTRAS != 8 else "") + f"./maqueta rueda {n} {' '.join(q)}")
+    return listas
+
+
+def gasto(a, t0, k):
+    h = (time.time() - t0) / 3600
+    return f", unos {h * a.precio * k:.2f} de gasto a {a.precio} la hora por máquina" if a.precio else ""
+
+
+def abre_maquinas(a, L):
+    f = open(AQUI / ".fuera", "w")
+    try:
+        fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        raise SystemExit("ya hay otro `fuera` en marcha")
+    a.cerrojo = f
+    b = subprocess.run(["defaults", "read", "/Applications/Blender.app/Contents/Info.plist", "CFBundleShortVersionString"], capture_output=True, text=True).stdout.strip()
+    if b != VERSION:
+        raise SystemExit(f"el Blender del Mac es {b} y aquí está puesto {VERSION}: tienen que ser el mismo. Cambia VERSION y SHA en `fuera`")
+    if not a.maquina:
+        raise SystemExit("falta --maquina USUARIO@HOST:PUERTO")
+    ms, mal = [Maquina(q, a.llave) for q in a.maquina], []
+
+    def una(m):
+        try:
+            insiste(m.prepara)
+            if LIMPIA:
+                insiste(m.pon_limpieza)
+            m.subida = insiste(m.sube, L)
+        except (Corte, SystemExit) as e:
+            mal.append(m)
+            di(f"{m.quien}: FUERA, {e}")
+    hs = [threading.Thread(target=una, args=(m,)) for m in ms]
+    [h.start() for h in hs]
+    [h.join() for h in hs]
+    if not (ms := [m for m in ms if m not in mal]):
+        raise SystemExit("no hay ninguna máquina lista. Si no vas a seguir, bórrala en la web donde la alquilaste: cobra aunque no haga nada")
+    return ms
+
+
+def rueda(a):
+    es, t0 = escenas(a.video, a.escenas), time.time()
+    es = [e for e in es if e.falta()]
+    if not es:
+        print("no falta ninguna foto")
+        return encaja(a) and None
+    if LIMPIA and len(a.maquina or ()) > 1:
+        raise SystemExit("con varias máquinas, LIMPIA=0 delante: una escena puede repartirse entre dos y para limpiarla hace falta entera")
+    ms = abre_maquinas(a, paquetes(es))
+    total, manos = sum(len(e.falta()) for e in es), sum(len(m.tarjetas) for m in ms) * a.por_tarjeta
+    trozo = max(24, -(-total // (4 * manos))) if manos > 1 else 10 ** 6  # con varias tarjetas, las escenas largas se parten para que ninguna espere a otra
+    cola, vivos, hechas, tz, fin = queue.Queue(), [0], [0], [], threading.Event()
+    T = [(e, f[i:i + trozo]) for e in es for f in [e.falta()] for i in range(0, len(f), trozo)]
+    orden = list(dict.fromkeys(e.n for e in es))  # un vídeo detrás de otro, para que se vayan acabando; dentro de cada uno, las largas primero
+    for q in sorted(T, key=lambda q: (orden.index(q[0].n), -len(q[1]))):
+        cola.put(q)
+    di(f"{total} fotos de {len(es)} escenas en {len(T)} tandas, para {manos} a la vez")
+    c = threading.Lock()
+
+    def oye(s):
+        with c:
+            hechas[0] += 1
+            tz.append(s)
+            if hechas[0] % 50 == 0:
+                v = time.time() - t1
+                di(f"{hechas[0]} de {total} fotos, {v / hechas[0]:.2f} s por foto entre todas, quedan {minutos(v / hechas[0] * (total - hechas[0]))}{gasto(a, t0, len(ms))}")
+
+    porlimpiar, todas = queue.Queue(), escenas(a.video) if not a.escenas else []
+
+    def acaba(m, e):
+        """Escena entera aquí: a su sitio ya, sin esperar a las demás. Con la última de un vídeo, deja videos/VIDEO/RODADO."""
+        with m.cerrojo:
+            encaja(a, [e])
+            if e.trae.is_dir():
+                e.mal = "no ha encajado"
+                return
+            e.entera = True
+        for q in todas:
+            if (q.n, q.e.nombre) == (e.n, e.e.nombre):
+                q.entera = q.valen = True
+        if todas and not any(q.falta() for q in todas if q.n == e.n):
+            (CASA / "videos" / e.n / "RODADO").touch()
+            di(f"RODADO {e.n}{gasto(a, t0, len(ms))}")
+
+    def limpiadora(m):
+        """Aparte de las manos: la tarjeta sigue rodando mientras el procesador limpia."""
+        while not fin.is_set():
+            try:
+                e, fs = porlimpiar.get(timeout=1)
+            except queue.Empty:
+                continue
+            try:
+                if not e.entera and insiste(m.limpia, e):
+                    insiste(m.trae, [e])
+                    if any(not e.hecha(f) for f in range(e.N)):
+                        raise Corte("faltan fotos limpias")
+                    acaba(m, e)
+            except Corte as x:
+                e.veces = getattr(e, "veces", 0) + 1
+                di(f"{e.n}/{e.e.nombre}: {x}")
+                if e.veces >= 4:
+                    e.mal = str(x)
+                else:
+                    cola.put((e, fs))
+            except Exception as x:
+                e.mal = repr(x)
+                di(f"FALLA {e.n}/{e.e.nombre}: {x!r}")
+            finally:
+                with c:
+                    vivos[0] -= 1
+
+    def mano(m, g):
+        cortes = 0
+        while not fin.is_set():
+            try:
+                e, fs = cola.get(timeout=1)
+            except queue.Empty:
+                with c:
+                    if not vivos[0] and cola.empty():
+                        return
+                continue
+            with c:
+                vivos[0] += 1
+            pasa = False
+            try:
+                if (fs := [f for f in fs if not e.hecha(f)]) and not e.mal:
+                    _, _, mal = m.rueda(g, e.encargo(fs), f"{e.n}-{e.e.nombre}-{fs[0]}", oye)
+                    cortes = 0
+                    if e.limpia and not mal:
+                        pasa = True
+                        porlimpiar.put((e, fs))
+                        continue
+                    insiste(m.trae, [e])
+                    if mal:
+                        e.mal = mal
+                        di(f"FALLA {e.n}/{e.e.nombre}:\n{mal}")
+                    elif any(not e.hecha(f) for f in fs):
+                        raise Corte("faltan fotos de esa tanda")
+                    elif not e.falta():
+                        acaba(m, e)
+            except Corte as x:
+                cola.put((e, fs))
+                cortes += 1
+                di(f"{m.quien}: {x}. La tanda de {e.e.nombre} vuelve a la cola")
+                if cortes >= 5:
+                    di(f"{m.quien}: cinco cortes seguidos, la dejo. Lo suyo lo hacen las demás")
+                    return
+                time.sleep(min(60, 5 * 2 ** cortes) * float(os.environ.get("ESPERA", 1)))
+            finally:
+                if not pasa:
+                    with c:
+                        vivos[0] -= 1
+
+    def trayendo(m):
+        while not fin.wait(15 * float(os.environ.get("ESPERA", 1))):
+            try:
+                m.trae(es)
+            except Corte:
+                pass
+    t1 = time.time()
+    hs = [threading.Thread(target=mano, args=(m, g), daemon=True) for m in ms for g in m.tarjetas for _ in range(a.por_tarjeta)]
+    [threading.Thread(target=trayendo, args=(m,), daemon=True).start() for m in ms]
+    [threading.Thread(target=limpiadora, args=(m,), daemon=True).start() for m in ms]
+    [h.start() for h in hs]
+    try:
+        while any(h.is_alive() for h in hs):
+            time.sleep(.3)
+    except KeyboardInterrupt:
+        di("parado. Lo traído se queda, y la misma orden sigue por donde iba")
+    fin.set()
+    quedan = sum(len(e.falta()) for e in es)
+    if tz:
+        di(f"{total - quedan} de {total} fotos en {minutos(time.time() - t1)} ({(time.time() - t1) / max(1, total - quedan):.2f} s por foto, {statistics.median(tz):.2f} s cada una en su tarjeta){gasto(a, t0, len(ms))}")
+    encaja(a, es)
+    malas = [f"{e.n}/{e.e.nombre}" for e in es if e.mal]
+    if malas:
+        print("CON FALLO:", ", ".join(malas))
+    if quedan and not malas:
+        print(f"Faltan {quedan} fotos: repite la misma orden.")
+    print("\nACUÉRDATE: la máquina sigue cobrando. Si no vas a rodar nada más, bórrala (no basta con pararla) en la web donde la alquilaste.")
+    return int(bool(quedan))
+
+
+def prueba(a):
+    if len(a.escenas) != 1:
+        raise SystemExit("una sola escena: fuera prueba VIDEO ESCENA --maquina …")
+    e, t0 = escenas(a.video, a.escenas)[0], time.time()
+    n = min(10, e.N)
+    fs = list(range((e.N - n) // 2, (e.N - n) // 2 + n))
+    if not (e.valen and all((e.d / f"{f:04d}.png").exists() for f in fs)) and not a.sin_comparar:
+        ya = [q.e.nombre for q in escenas(a.video) if q.valen and all((q.d / f"{f:04d}.png").exists() for f in range(q.N))]
+        raise SystemExit(f"«{e.e.nombre}» no está rodada en el Mac tal como está ahora, así que no hay con qué comparar. Valen: {', '.join(ya) or 'ninguna'}. O añade --sin-comparar")
+    m = abre_maquinas(a, paquetes([e]))[0]
+    e.alli, e.trae = f"crudas/{e.n}/_prueba-{e.e.nombre}", TRAE / "_prueba" / f"{e.n}-{e.e.nombre}"
+    e.baja, e.entera = e.alli, False  # aunque ya esté rodada aquí: la gracia es comparar
+    if e.trae.is_dir():
+        shutil.rmtree(e.trae)
+    antes, tz, mal = insiste(m.rueda, m.tarjetas[0], e.encargo(fs, sal=e.alli, otra=True), "prueba")
+    if mal:
+        raise SystemExit("FALLA:\n" + mal)
+    t = time.time()
+    k, b = insiste(m.trae, [e])
+    t = time.time() - t
+    s = statistics.median(tz[1:] or tz)
+    print(f"\n{e.n}/{e.e.nombre} a {e.mu} muestras: {s:.2f} s por foto (la primera, {tz[0]:.1f}), y {antes:.0f} s de arrancar y montar. Cada foto pesa {b / max(1, k) / 1e6:.1f} MB y baja a {b / 1e6 / t:.0f} MB por segundo.")
+    print(f"\n{'VÍDEO':40} fotos que faltan   con una tarjeta" + ("   precio" if a.precio else ""))
+    suma = 0
+    for v in [a.video] if a.solo else sorted(q.name for q in (CASA / "videos").iterdir() if q.is_dir()):
+        try:
+            F = [len(q.falta()) for q in escenas(v)]
+        except (SystemExit, Exception) as x:
+            print(f"{v:40} (el guion no está acabado: {str(x)[:60]})")
+            continue
+        z = max(sum(F) * s + sum(map(bool, F)) * antes, sum(F) * b / max(1, k) / (b / t))  # o manda la tarjeta, o manda la bajada
+        suma += z
+        print(f"{v:40} {sum(F):6}             {minutos(z):>8}" + (f"          {z / 3600 * a.precio:.2f}" if a.precio else ""))
+    print(f"{'TODO':40}                    {minutos(suma):>8}" + (f"          {suma / 3600 * a.precio:.2f}" if a.precio else "") + "\nEs una cuenta con ESTA escena: las hay más lentas y más rápidas. No cuenta preparar la máquina ni subir.")
+    sys.stdout.flush()
+    if not a.sin_comparar:
+        subprocess.run([str(M.PY), "-B", str(AQUI / "compara.py"), str(e.trae), str(e.d), str(TRAE / "_prueba" / f"{e.n}-{e.e.nombre}.jpg"), str(CASA / "motor"), *map(str, fs)])
+    print(f"\nEsto ha durado {minutos(time.time() - t0)}{gasto(a, t0, 1)}. La máquina sigue cobrando hasta que la borres.")
+
+
+@contextlib.contextmanager
+def puesto(nombre, cuantos):
+    """Uno de `cuantos` sitios para todos los que miran a la vez desde este Mac."""
+    fs = [open(CASA / f".turno-{nombre}{k}", "w") for k in range(cuantos)]
+    try:
+        while True:
+            for f in fs:
+                try:
+                    fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except OSError:
+                    continue
+                yield
+                return
+            time.sleep(.3)
+    finally:
+        for f in fs:
+            f.close()
+
+
+def coge(m, D, ancho):
+    """{foto de allí: dónde va aquí}. Con el mismo cuidado que `trae`: solo una foto PNG del tamaño que toca."""
+    p = m.abre(f"cd {ALLI} && tar -cf - -T -", stderr=subprocess.DEVNULL)
+    p.stdin.write("".join(f"{x}\n" for x in D).encode())
+    p.stdin.close()
+    try:
+        with tarfile.open(fileobj=p.stdout, mode="r|") as z:
+            for i in z:
+                if i.name in D and i.isfile() and i.size < 30e6:
+                    x = z.extractfile(i).read()
+                    if x[:8] == b"\x89PNG\r\n\x1a\n" and int.from_bytes(x[16:20]) == ancho:
+                        D[i.name].parent.mkdir(parents=True, exist_ok=True)
+                        D[i.name].write_bytes(x)
+    except (tarfile.TarError, EOFError):
+        raise Corte("se ha cortado al traer las fotos")
+    finally:
+        p.stdout.close()
+        p.wait()
+
+
+def mira(a):
+    """Las pruebas cortas, en la máquina alquilada: varias escenas a la vez, y sin cola en la gráfica del Mac. Sale con 75 si la máquina no contesta, y entonces `./maqueta` las hace aquí.
+    MIRA=foto: una foto a tamaño de rodaje. MIRA=prueba: VIDEO es un fichero de piezas y la escena, su función de prueba."""
+    que, ancho, mu, u = os.environ.get("MIRA", "mira"), int(os.environ.get("ANCHO", 360)), int(os.environ.get("MUESTRAS", 24)), [float(x) for x in a.escenas[1:]] or [0, .5, 1]
+    yo, J, L, mal = os.getpid(), [], {}, 0
+    if que == "prueba":
+        F, dura = Path(a.video).resolve(), float(os.environ.get("DURA", 2))
+        n, k = round(dura * 30), f"videos/_prueba-{yo}/escenas.py"
+        t, m = paquete.sigue(F, a.escenas[0])
+        L = paquete.lista_de(F, k, t, m)
+        d = F.parent / "_pruebas" / f"{F.stem}-{a.escenas[0]}"
+        J = [(a.escenas[0], d, dict(fichero=k, escena=a.escenas[0], dura=dura, palabras=[]), sorted({min(n - 1, round(x * (n - 1))) for x in u}))]
+    else:
+        v = abre(a.video)
+        for q in a.escenas[0].split(","):
+            e = v.escena(q)
+            n = round(e.largo * 30)
+            J.append((q, RODAJE / a.video / ("_foto" if que == "foto" else "_mira") / q, M.encargo(v, e) | {"fichero": f"videos/{a.video}/escenas.py"}, sorted({min(n - 1, round(x * (n - 1))) for x in u})))
+        L = paquete.lista(a.video, {q["escena"] for _, _, q, _ in J})
+    if x := paquete.revisa(L):
+        raise SystemExit("NO SE SUBE NADA:\n  " + "\n  ".join(x))
+    m = Maquina(a.maquina[0], a.llave)
+    try:
+        with puesto("sube", 1):
+            m.sube(L)
+
+        def una(j):
+            q, d, enc, fs = j
+            with puesto("mira", int(os.environ.get("PUESTOS", 2))):
+                return m.rueda("0", {**enc, "ancho": ancho, "muestras": mu, "fotogramas": fs, "sal": f"mirar/{yo}/{q}", "otra": True}, f"mira-{yo}-{q}")
+        with ThreadPoolExecutor(4) as p:
+            R = list(p.map(una, J))
+        coge(m, {f"mirar/{yo}/{q}/{f:04d}.png": d / f"{f:04d}.png" for (q, d, _, fs), r in zip(J, R) if not r[2] for f in fs}, ancho)
+        m.corre(f"cd {ALLI} && rm -rf mirar/{yo} trabajos/mira-{yo}-*" + (f" videos/_prueba-{yo}" if que == "prueba" else ""))
+    except Corte as x:
+        di("la máquina alquilada no contesta, se hace en el Mac:", str(x)[:160])
+        return 75
+    for (q, _, _, _), r in zip(J, R):
+        print(f"{q}: {r[2] or 'MONTADA'}", flush=True)
+        mal = mal or int(bool(r[2]))
+    fs = [d / f"{f:04d}.png" for (_, d, _, fs), r in zip(J, R) if not r[2] for f in fs]
+    if que == "foto":
+        print(*fs)
+    elif fs:
+        M.hoja(fs, J[0][1].with_suffix(".jpg"), cols=6 if len(J) > 1 else 4)
+    return mal
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("orden", choices=("lista", "prueba", "rueda", "encaja", "mira"))
+    p.add_argument("video")
+    p.add_argument("escenas", nargs="*")
+    p.add_argument("--maquina", action="append")
+    p.add_argument("--llave")
+    p.add_argument("--precio", type=float)
+    p.add_argument("--por-tarjeta", type=int, default=1)
+    p.add_argument("--sin-comparar", action="store_true")
+    p.add_argument("--solo", action="store_true", help="en la prueba, la cuenta de este vídeo nada más")
+    p.add_argument("--todo", action="store_true", help="en la lista, fichero a fichero")
+    a = p.parse_intermixed_args()
+    r = {"lista": lista, "prueba": prueba, "rueda": rueda, "encaja": encaja, "mira": mira}[a.orden](a)
+    sys.exit(r if isinstance(r, int) else 0)

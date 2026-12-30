@@ -1,0 +1,63 @@
+#!/bin/zsh
+# ./tanda VIDEO...   Edita una tanda entera en el orden que manda el autor (27-12-2026): primero la A de todos, para enseñárselas; luego, de la B a la E de los que ya tienen su OK, en cuanto lo da
+#
+#   ./tanda ok VIDEO "sus palabras"        apunta su OK: sus variaciones pasan delante
+#   ./tanda cambio VIDEO "sus palabras"    ha pedido un cambio: sus variaciones esperan. Se arregla el guion y se llama a `rehaz`
+#   ./tanda rehaz VIDEO                    pinta otra vez su A, delante de todo lo demás
+#   ./tanda sonido VIDEO...                rehace solo el sonido de las A ya cerradas, sin tocar la imagen (otro nivel, otra canción)
+#   ./tanda estado VIDEO...                la lista, del primero al último por número
+#   ./tanda para                           se para entre versión y versión
+#
+# Con SOLO_OK=1 delante no saca la primera de nadie al empezar: para una cola con vídeos aún rodándose, que entran con `rehaz` cuando están.
+#
+# Lo que deja: salida/VIDEO/primera (la A) y NUM-revision.mp4 (para el móvil); luego salida/VIDEO/entrega, con la A aprobada TAL CUAL y de la B a la E nuevas. No sube nada.
+# Una sola versión pintándose a la vez, con cinco procesos. El cierre de una va a la vez que el pintado de la siguiente.
+# Medido el 27-12: de 70 a 150 s por versión, y 20 s de cierre. Con el Mac en batería va en ahorro y más lento: `pmset -g batt` antes de empezar.
+export PATH="/opt/homebrew/bin:$PATH"; cd ${0:A:h}; setopt null_glob; mkdir -p .tanda
+PY=$($(pwd)/.venv/bin/python -B motor/rutas.py PY)
+hora() { date +%H:%M:%S; }
+s() { [[ -n $ENSAYO ]] && { echo "   saca $*" >&2; [[ $1 == cierra ]] && echo "las comprobaciones, BIEN"; return 0; }; nice -n 3 $PY -B motor/saca.py "$@"; }
+hs() { $PY -B -c "import sys; sys.path.insert(0, 'motor'); import guion; v = guion.carga(sys.argv[1]); print(v.primera, *[h for h in v.hooks if h != v.primera])" $1; }  # la que se enseña primero y, detrás, las demás
+letra() { print ${${(s::)${:-ABCDE}}[$1]}; }
+bien() { grep -q "comprobaciones, BIEN" $1 && ! grep -q "A MIRAR" $1; }
+primera() { local v=$1 t=.tanda/$1-A.txt h; h=(${=$(hs $1)}); h=$h[1]  # pinta y cierra la que se enseña primero: la A, o la que diga `V.primera`
+  s version $v $h > $t 2>&1 && s cierra $v a=primera $h >> $t 2>&1 && bien $t && { touch videos/$v/PRIMERA; echo "$(hora) $(letra $h) lista: $v"; } || { echo "$(hora) FALLO en la primera de $v"; tail -4 $t | cut -c1-200; }; }
+urgente() { local u; while [[ -s .tanda/urgente ]]; do u=$(head -1 .tanda/urgente); sed -i '' 1d .tanda/urgente; rm -f videos/$u/PRIMERA; primera $u; done; }
+cierra5() { local v=$1 t=.tanda/$1.txt e=salida/$1/entrega h L; h=(${=$(hs $1)}); L=$(letra $h[1])
+  [[ -e $e ]] && mv $e $e-antes-$(date +%H%M%S); mkdir -p $e
+  if s cierra $v ${h:1} >> $t 2>&1 && bien $t; then
+    [[ -n $ENSAYO ]] || { cp -p salida/$v/primera/$v-$L.mp4 $e/ && $PY -c "
+import json, sys
+v, L = sys.argv[1:]; A, B = (json.load(open(f'salida/{v}/{c}/entrega.json')) for c in ('primera', 'entrega'))
+json.dump({**{k: x for k, x in A.items() if k == f'{v}-{L}'}, **{k: x for k, x in B.items() if k != f'{v}-{L}'}}, open(f'salida/{v}/entrega/entrega.json', 'w'), ensure_ascii=False, indent=1)" $v $L; }
+    touch videos/$v/MONTADO; echo "$(hora) todas listas: $v. Falta revisar la multiplicación (jueces/multiplica_bien.py $v) y subirlas"
+  else echo "$(hora) FALLO en las variaciones de $v"; tail -4 $t | cut -c1-200; fi; }
+resto() { local v=$1 h t=.tanda/$1.txt q; q=(${=$(hs $1)}); : > $t; rm -f videos/$v/MONTADO
+  for h in ${q:1}; do [[ -e .tanda/para ]] && return 1; urgente; s version $v $h >> $t 2>&1 || { echo "$(hora) FALLO al pintar $v, hook $h"; tail -2 $t | cut -c1-200; return 0; }; done
+  wait; cierra5 $v & }
+estado() { local v n q; for v in $@; do n=$($PY -c "import json,sys;print(json.load(open('numeros.json')).get(sys.argv[1],'?'))" $v)
+    if [[ -e videos/$v/SUBIDO ]]; then q="aprobado y publicado"; elif [[ -e videos/$v/MONTADO ]]; then q="las cinco hechas, sin subir"; elif [[ -e videos/$v/CAMBIO ]]; then q="con un cambio pedido"
+    elif [[ -e videos/$v/APROBADO ]]; then q="aprobado, faltan las variaciones"; elif [[ -e videos/$v/PRIMERA ]]; then q="A lista, espera su OK"; else q="en cola"; fi; echo "$n  $v  $q"; done | sort -n; }
+case $1 in
+  ok) echo "$(date '+%d-%m-%Y %H:%M') $3" > videos/$2/APROBADO; rm -f videos/$2/CAMBIO; exit ;;
+  cambio) echo "$(date '+%d-%m-%Y %H:%M') $3" > videos/$2/CAMBIO; exit ;;
+  rehaz) echo $2 >> .tanda/urgente; pgrep -f "[.]/tanda [a-z0-9-]*-" >/dev/null || urgente; exit ;;
+  para) touch .tanda/para; exit ;;
+  estado) shift; estado $@; exit ;;
+  sonido) shift; for v in $@; do t=.tanda/$v-sonido.txt
+      if s cierra $v imagen=primera a=primera-nueva ${$(hs $v)[(w)1]} > $t 2>&1 && bien $t; then mv salida/$v/primera salida/$v/primera-antes-$(date +%H%M%S); mv salida/$v/primera-nueva salida/$v/primera; echo "$(hora) sonido nuevo: $v"; else echo "$(hora) FALLO $v"; tail -4 $t | cut -c1-200; fi; done; exit ;;
+  ""|-h|--help) sed -n 2,15p ${0:A} | cut -c3-; exit ;;
+esac
+for v in $@; do [[ -f videos/$v/guion.py ]] || { echo "no hay guion de $v"; exit 1; }; done
+pmset -g batt | grep -q "Battery Power" && echo "OJO: el Mac va con batería y en ahorro, tardará bastante más. Hay que enchufarlo"
+rm -f .tanda/para; typeset -A hecho
+[[ -n $ENSAYO ]] || $PY -B herramientas/canciones.py $@ || exit 1  # a los que no tienen canciones apuntadas se las reparte, con la favorita en una versión de cada uno
+for v in $@; do [[ -e .tanda/para ]] && exit 0; urgente; [[ -e videos/$v/PRIMERA || -n $SOLO_OK ]] || primera $v; done
+while true; do
+  falta=(); for x in $@; do [[ -n $hecho[$x] || -e videos/$x/MONTADO ]] || falta+=$x; done; (( ${#falta} )) || break
+  [[ -e .tanda/para ]] && break; urgente
+  v=""; for x in $falta; do [[ -e videos/$x/APROBADO && ! -e videos/$x/CAMBIO ]] && { v=$x; break; }; done
+  [[ -z $v ]] && { [[ -n $ENSAYO ]] && break; sleep 5; continue; }  # nadie más tiene su OK: se espera
+  resto $v || break; hecho[$v]=1
+done
+wait; echo "$(hora) tanda acabada"

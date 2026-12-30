@@ -1,0 +1,4 @@
+# Lo que usan los vídeos de ejemplo. Todo de Poly Haven, CC0: libre también para uso comercial, sin cuenta. Lo baja `./maqueta instala`.
+luz brown_photostudio_02 studio_small_09
+modelo alarm_clock_01 desk_lamp_arm_01 magnifying_glass_01 wooden_bucket_01
+textura black_walnut_veneer_01 brown_leather cobblestone_floor_04 concrete_wall_008 cotton_jersey crepe_satin dark_wood dirty_carpet fabric_leather_02 herringbone_parquet large_sandstone_blocks_01 marble_01 mocha_oak_veneer oak_veneer_01 old_stone_wall old_wood_floor roof_slates_02 rosewood_veneer1 rough_linen sandstone_blocks_04 smoked_walnut_veneer velour_velvet walnut_veneer white_plaster_02 white_rough_plaster wood_table_worn worn_plaster_wall
