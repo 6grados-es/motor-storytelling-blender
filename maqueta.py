@@ -152,7 +152,7 @@ def blender(q, callado=True):
                 print(f"   {len(tz)} fotos, {sum(tz) / len(tz):.1f} s cada una", flush=True)
         elif l.startswith("MONTADA"):
             print(l.strip(), flush=True)
-        elif fallo or "Traceback" in l or "Error" in l or "en esta escena" in l:
+        elif fallo or "Traceback" in l or ("Error" in l and "WARNING" not in l) or "en esta escena" in l:
             fallo.append(l)
     p.wait()
     if fallo:

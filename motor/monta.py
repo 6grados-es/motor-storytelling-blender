@@ -16,6 +16,7 @@ import numpy as np
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import equipo  # noqa: E402
 import guion  # noqa: E402
 import letra  # noqa: E402
 import multiplica
@@ -76,7 +77,7 @@ class Mesa:
             f.parent.mkdir(parents=True, exist_ok=True)
             t = f.with_name(f"_delante-{os.getpid()}.png")
             cv2.imwrite(str(t), o)
-            t.rename(f)
+            equipo.deja(t, f)
         return cv2.imread(str(f), 0)
 
     def n(self, tramo):

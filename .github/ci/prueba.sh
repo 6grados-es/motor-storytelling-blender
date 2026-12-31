@@ -4,11 +4,11 @@ time ./maqueta prueba piezas/atrezzo.py prueba_haiku 0 2>&1 | grep -v '^Fra' | t
 $FF -v error -y -t 6.5 -i referencia/papel-2.mp4 -c:v libx264 -crf 12 -c:a aac -b:a 256k mini.mp4
 time ./maqueta corta mini --bruto mini.mp4 --ya-cortado 2>&1 | tail -15
 ls -la taller/cortes/mini taller/cortes/mini/planos taller/cortes/mini/mate; cat taller/cortes/mini/palabras.json | tr -d '\n' | cut -c1-900
-./maqueta nuevo mini | tail -2; cp $H/guion.py videos/mini/; cp ejemplos/vertical-t1-003/escenas.py ejemplos/vertical-t1-003/figuras.json videos/mini/
+./maqueta ejemplo vertical-t1-003 | tail -1; ./maqueta nuevo mini | tail -2; cp $H/guion.py videos/mini/; cp ejemplos/vertical-t1-003/escenas.py ejemplos/vertical-t1-003/figuras.json videos/mini/
 ./maqueta escenas mini
 .venv/bin/python -B herramientas/faltan.py -v mini
 export ANCHO=270 MUESTRAS=4 LIBRE=10
-time ./maqueta rueda mini 2>&1 | tail -12
+time ./maqueta rueda mini 2>&1 | tail -40
 .venv/bin/python -B herramientas/negros.py mini | tail -3
 ./maqueta figura mini | tail -3
 time ./maqueta saca mini 1 2>&1 | tail -25

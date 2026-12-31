@@ -65,6 +65,16 @@ def pregunta(pid):
         raise ProcessLookupError(pid)
 
 
+def deja(t, f):
+    """Pone el fichero recién hecho `t` en el sitio de `f`. En Windows no se puede si otro proceso tiene `f` abierto: entonces ya está hecho, y sobra el nuevo."""
+    try:
+        t.replace(f)
+    except PermissionError:
+        if not (WIN and f.exists()):
+            raise
+        t.unlink(missing_ok=True)
+
+
 def enlaza(de, a):
     de, a = Path(de).resolve(), Path(a)
     if a.is_symlink() or a.is_file():
