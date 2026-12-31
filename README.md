@@ -15,7 +15,7 @@ Mira primero uno de [`referencia/`](referencia/): `papel-1.mp4`, `madera-1.mp4` 
 | **Blender** | Gratis. Lo instala Claude contigo | Gratis. Lo baja Claude a esta carpeta |
 | **Sitio** | 15 GB para instalar y de 5 a 10 más por cada vídeo. Vale un disco externo | 20 GB, y lo mismo por vídeo |
 
-La versión de Windows es nueva (diciembre de 2026): está probada en un Windows limpio, pero todavía no con una tarjeta NVIDIA delante. Si algo falla, díselo a tu Claude, que tiene aquí todo lo necesario para arreglarlo.
+La versión de Windows es nueva (diciembre de 2026). Está probada en un Windows limpio, y corta igual que en un Mac, pero todavía no con una tarjeta NVIDIA delante. Sin tarjeta, solo el corte lleva unos 50 minutos por cada minuto que grabes. Si algo falla, díselo a tu Claude, que tiene aquí todo lo necesario para arreglarlo.
 
 **No hace falta Edits, CapCut, Premiere ni ninguna otra aplicación.** Tampoco cuentas ni pagos aparte de tu plan de Claude.
 
