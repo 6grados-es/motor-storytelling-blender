@@ -1592,7 +1592,7 @@ def cifra(texto="200", alto=.036, en=(0, 0, 0), gira=0, euro=True, cual="laton",
     r = alto * .012
     c = D.curves.new("cifra", "FONT")
     c.body, c.size, c.space_character, c.space_word, c.align_x = t, alto / .70, junta, .40, "CENTER"
-    c.font = D.fonts.load(fuente, check_existing=True)
+    c.font = D.fonts.load(tipografia(fuente), check_existing=True)
     c.extrude, c.bevel_depth, c.bevel_resolution, c.offset, c.resolution_u = grueso / 2 - r, r, 3, -r * .6, 24
     o = obj("cifra", c, laton(cual, rugoso=.21, rayas=1.3))
     o.rotation_euler.x = math.radians(90)
@@ -1618,7 +1618,7 @@ def ficha(texto="200 €", ancho=.075, alto=.034, en=(0, 0, 0), gira=0, cae=70, 
          _plana("filete", [redondo(ancho - .0044, alto - .0044, alto * .07), redondo(ancho - .0062, alto - .0062, alto * .05)], .0008, laton(cual, rugoso=.2), .0002, g - .0002)]
     c = D.curves.new("numeros", "FONT")
     c.body, c.size, c.align_x, c.align_y, c.space_character = texto, alto * letra / .70, "CENTER", "CENTER", 1.05
-    c.font = D.fonts.load(fuente, check_existing=True)
+    c.font = D.fonts.load(tipografia(fuente), check_existing=True)
     c.extrude, c.bevel_depth, c.bevel_resolution, c.offset, c.resolution_u = .0006, r, 2, -r * .5, 20
     o = obj("numeros", c, laton(cual, rugoso=.2))
     bpy.context.view_layer.update()

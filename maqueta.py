@@ -31,6 +31,7 @@ AQUI = Path(__file__).resolve().parent
 CASA = AQUI
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(AQUI / "motor"), str(AQUI)]
+import equipo  # noqa: E402
 import rutas  # noqa: E402
 
 BLENDER = rutas.BLENDER
@@ -43,7 +44,7 @@ PACIENCIA = float(E("PACIENCIA", 15))
 
 
 def libre():
-    return int(re.search(r"(\d+)%", subprocess.run(["memory_pressure"], capture_output=True, text=True).stdout.split("percentage")[-1])[1])
+    return equipo.memoria()
 
 
 class Turno:
@@ -58,7 +59,7 @@ class Turno:
         for q in (CASA / ".cola").glob("monta-*"):
             _, n, p = q.name.split("-")
             try:
-                os.kill(int(p), 0)
+                equipo.pregunta(int(p))
                 if int(n) < self.num:
                     return True
             except OSError:
@@ -70,7 +71,7 @@ class Turno:
         n = 0
         for q in (CASA / ".cola").glob("[0-9]*"):
             try:
-                os.kill(int(q.name), 0)
+                equipo.pregunta(int(q.name))
                 n += 1
             except OSError:
                 q.unlink(missing_ok=True)
@@ -94,7 +95,7 @@ class Turno:
             try:
                 if not self.largo and prisa.exists():
                     try:
-                        os.kill(int(prisa.read_text() or 0), 0)
+                        equipo.pregunta(int(prisa.read_text() or 0))
                         raise BlockingIOError
                     except (ProcessLookupError, ValueError):
                         prisa.unlink(missing_ok=True)
@@ -127,7 +128,7 @@ class Turno:
 
 
 def blender(q, callado=True):
-    p = subprocess.Popen(["nice", "-n", "15", BLENDER, "-b", "--factory-startup", "-P", str(AQUI / "motor/rodar.py"), "--", json.dumps(q)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    p = subprocess.Popen([*equipo.suave(15), BLENDER, "-b", "--factory-startup", "-P", str(AQUI / "motor/rodar.py"), "--", json.dumps(q)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     fallo, tz, ult, mem = [], [], [time.time()], [100]
 
     def perro():  # nada se queda colgado: si Blender lleva PACIENCIA minutos sin decir nada, se corta (el autor, 27-12)
@@ -296,7 +297,7 @@ def rueda(n, *es):
                 T, seguidas = Turno.ultimo, 0
             if True:
                 if rapido and cal is None:  # va limpiando en el procesador mientras la gráfica rueda
-                    cal = subprocess.Popen(["nice", "-n", "15", str(PY), "-B", str(AQUI / "motor/calma.py"), str(crudo), str(d), str(n_fotos)])
+                    cal = subprocess.Popen([*equipo.suave(15), str(PY), "-B", str(AQUI / "motor/calma.py"), str(crudo), str(d), str(n_fotos)])
                 mal = blender(encargo(v, e, ancho=ANCHO, muestras=mu, fotogramas=falta(), sal=str(sal), motas=not rapido, cola=None if E("PRISA") else str(CASA / ".cola")), callado=False)
                 if mal and cal:
                     (crudo / "para").touch()
@@ -306,7 +307,7 @@ def rueda(n, *es):
                 T = T.__exit__()
         if rapido and cal is None and not mal:  # estaba rodada y a falta de limpiar
             if True:  # no usa la gráfica: no pide turno
-                mal = subprocess.run(["nice", "-n", "15", str(PY), "-B", str(AQUI / "motor/calma.py"), str(crudo), str(d), str(n_fotos)]).returncode
+                mal = subprocess.run([*equipo.suave(15), str(PY), "-B", str(AQUI / "motor/calma.py"), str(crudo), str(d), str(n_fotos)]).returncode
         seguidas += 1
         if T is not None and seguidas >= int(E("PRISA") or 1):
             T = T.__exit__()
@@ -385,13 +386,13 @@ def saca(n, *hs):
     atexit.register(lambda: yo.unlink(missing_ok=True))
     for q in [["version", n, h] for h in hs] + [["cierra", n, *hs]]:
         with Turno(True, monta=True, num=int(num)):
-            if subprocess.run(["nice", "-n", os.environ.get("CALMA", "15"), str(PY), "-B", str(AQUI / "motor/saca.py"), *q]).returncode:
+            if subprocess.run([*equipo.suave(os.environ.get("CALMA", "15")), str(PY), "-B", str(AQUI / "motor/saca.py"), *q]).returncode:
                 return 1
 
 
 def instala():
     """Deja este Mac listo. Se puede repetir."""
-    return subprocess.run(["bash", str(AQUI / "instalar.sh")]).returncode
+    return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(AQUI / "instalar.ps1")] if equipo.WIN else ["bash", str(AQUI / "instalar.sh")]).returncode
 
 
 def comprueba():

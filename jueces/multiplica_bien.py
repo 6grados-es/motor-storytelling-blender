@@ -31,6 +31,7 @@ sys.path.insert(0, str(CASA / "motor"))
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 import audio  # noqa: E402
+import equipo  # noqa: E402
 import guion  # noqa: E402
 import letra  # noqa: E402
 import multiplica as Q  # noqa: E402
@@ -335,7 +336,7 @@ class Modelo:
         finally:
             persona.pinta = guarda
         a, b = max(0, n - 3), min(to.n - 1, n + 3)
-        r = subprocess.run(["ffmpeg", "-v", "error", "-hwaccel", "videotoolbox", "-ss", f"{max(0, a - .5) / FPS:.5f}", "-i", str(to.d / f"planos/{to.i:02d}.mp4"), "-frames:v", str(b - a + 1), "-vf", "scale=540:960:flags=area,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout
+        r = subprocess.run(["ffmpeg", *equipo.ffmpeg(["-v", "error", "-hwaccel", "videotoolbox", "-ss", f"{max(0, a - .5) / FPS:.5f}", "-i", str(to.d / f"planos/{to.i:02d}.mp4"), "-frames:v", str(b - a + 1), "-vf", "scale=540:960:flags=area,format=gray", "-f", "rawvideo", "-"])], capture_output=True).stdout
         r = np.frombuffer(r, np.uint8).reshape(-1, 960, 540)
         m = np.float32([[m[0, 0] * persona.PW / 540, 0, m[0, 2]], [0, m[1, 1] * persona.PH / 960, m[1, 2]]]) * (AN / persona.W)
         o = {k: cv2.warpAffine(x, m, (AN, AL), flags=cv2.INTER_LINEAR) for k, x in zip(range(a - n, b - n + 1), r)}

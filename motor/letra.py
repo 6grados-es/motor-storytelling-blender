@@ -23,7 +23,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 W, H, FPS = 1080, 1920, 30
 TIPOS = Path(__file__).resolve().parent.parent / "tipos"
-SANS = ("/System/Library/Fonts/Helvetica.ttc", 1)
+SANS = ("/System/Library/Fonts/Helvetica.ttc", 1) if Path("/System/Library/Fonts/Helvetica.ttc").exists() else (str(TIPOS / "TeXGyreHeros-Bold.otf"), 0)
 SERIF = (str(TIPOS / "STIXTwoText-Italic.ttf"), 0)
 # Medido letra sobre letra en los vídeos de la referencia
 TAM, GRANDE, MEDIA, SERIF_K, ESTRECHA = 56, 1.85, 1.3, 1.25, .94  # el cuerpo normal, cuánto crece lo grande (*x*), cuánto lo marcado solo en cursiva (_x_), cuánto se sube la serif y cuánto se estrecha

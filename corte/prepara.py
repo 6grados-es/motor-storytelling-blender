@@ -26,19 +26,19 @@ from pathlib import Path
 import sys
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent.parent / "motor")]
+import equipo
 import rutas
 
 FPS, ASA = 30, 20
 PW, PH = 1728, 3072
-OIR = """
-import json, sys, mlx_whisper
-r = mlx_whisper.transcribe(sys.argv[1], path_or_hf_repo="mlx-community/whisper-large-v3-turbo", language=sys.argv[4], word_timestamps=True, condition_on_previous_text=False, initial_prompt=sys.argv[3] or None)
-json.dump([dict(t=round(float(x["start"]), 2), f=round(float(x["end"]), 2), p=x["word"].strip()) for s in r["segments"] for x in s["words"]], open(sys.argv[2], "w"), ensure_ascii=False, indent=0)
-"""
 
 
 def silueta():
     """El programa que saca la silueta y la cara (Vision, de macOS), compilado una vez en este Mac."""
+    if not equipo.VISION:
+        import silueta as S
+        S.modelo("modnet.onnx"), S.modelo("yunet.onnx")
+        return None
     f, b = Path(__file__).with_name("silueta.swift"), rutas.CASA / "bin/silueta"
     if not b.exists() or b.stat().st_mtime < f.stat().st_mtime:
         if not shutil.which("swiftc"):
@@ -51,7 +51,7 @@ def silueta():
 
 
 def ff(*a):
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *map(str, a)], check=True)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *equipo.ffmpeg(a)], check=True)
 
 
 @lru_cache
@@ -67,6 +67,8 @@ def entrada(F):
         print(f"OJO: {Path(F).name} mide {min(w, h)} de ancho y los planos son de {PW}: se estira, y el fichero que se publica saldrá igual de blando que él")
     pre, f = [], []
     if q.get("color_transfer") in ("arib-std-b67", "smpte2084"):  # HDR (el iPhone lo graba así de serie): lo pasa a color normal el propio macOS
+        if not equipo.VISION:  # fuera de macOS, con las cuentas de ffmpeg
+            return [], ",".join([equipo.HDR % q["color_transfer"]] + ([f"scale={PW}:{PH}:force_original_aspect_ratio=increase:flags=lanczos,crop={PW}:{PH},setsar=1"] if (w, h) != (PW, PH) else []) + [f"fps={FPS}"])
         pre = ["-init_hw_device", "videotoolbox=vt", "-filter_hw_device", "vt"]
         f = ["format=p010le", "hwupload", "scale_vt=color_matrix=bt709:color_primaries=bt709:color_transfer=bt709", "hwdownload", "format=p010le", "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709"]
     if (w, h) != (PW, PH):
@@ -79,6 +81,10 @@ def plano(F, ini, n, B, nombre):
     v = B / f"planos/{nombre}.mp4"
     pre, filtro = entrada(F)
     ff(*pre, "-ss", f"{ini:.4f}", "-t", f"{n / FPS + .2:.3f}", "-i", F, "-map", "0:v:0", "-vf", filtro, "-frames:v", n, "-c:v", "hevc_videotoolbox", "-q:v", 72, "-tag:v", "hvc1", v)
+    if not equipo.VISION:
+        import silueta as S
+        S.saca(v, B / f"mate/{nombre}.gray", B / f"mate/{nombre}.txt")
+        return
     subprocess.run([str(silueta()), str(v), str(B / f"mate/{nombre}.gray"), str(B / f"mate/{nombre}.txt")], check=True)
 
 
@@ -101,11 +107,12 @@ def tramos(cortes):
 def oye(audio, sal, pista):
     if not rutas.OIDO.exists():
         raise SystemExit(f"Los planos están, pero falta quien escuche ({rutas.OIDO}): ./maqueta instala, y otra vez ./maqueta corta")
-    for sin_red in ("1", "1", "0"):  # con el modelo ya bajado no hace falta red; el segundo intento es por si la gráfica estaba ocupada
-        r = subprocess.run([str(rutas.OIDO), "-c", OIR, str(audio), str(sal), pista, rutas.CFG.get("idioma", "es")], stderr=subprocess.PIPE, text=True, env={**os.environ, "HF_HUB_OFFLINE": sin_red})
-        if not r.returncode:
-            return
-    raise SystemExit("La escucha ha fallado tres veces; los planos están hechos. Lo último que ha dicho:\n" + r.stderr[-800:])
+    import escucha
+    try:
+        W = escucha.palabras(audio, pista)
+    except escucha.NoOye as e:
+        raise SystemExit(f"La escucha ha fallado; los planos están hechos. Lo último que ha dicho:\n{e}")
+    Path(sal).write_text(json.dumps([dict(t=round(a, 2), f=round(b, 2), p=w) for w, a, b in W], ensure_ascii=False, indent=0))
 
 
 def toma(F, x, B, nombre):
@@ -131,8 +138,7 @@ def prepara_hook(A, B, F, cortes, n1, pista):
         (B / k).mkdir(parents=True)
 
     def enlaza(de, a):
-        a.unlink(missing_ok=True)
-        a.symlink_to(de.resolve())
+        equipo.enlaza(de, a)
 
     for q in A.iterdir():  # las pantallas, los clips y lo demás que pinta el guion son los mismos
         if q.name not in SUYO and q.suffix != ".log":

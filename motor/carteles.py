@@ -87,6 +87,7 @@ def fuera(n, solo):
     import subprocess
     import time
     sys.path[:0] = [str(AQUI)]
+    import equipo  # noqa: E402
     import guion
     v, hechas = guion.carga(n), set()
     import rutas
@@ -99,10 +100,10 @@ def fuera(n, solo):
         N = max(int(x.stem) for x in d.glob("[0-9]*.png")) + 1
         t = time.time()
         q = dict(fichero=str(v.escenas_py), escena=e.funcion, dura=e.largo, palabras=e.palabras, ancho=720, n=N, sal=str(d / "carteles.json"))
-        r = subprocess.run(["nice", "-n", "8", B, "-b", "--factory-startup", "-P", str(Path(__file__).resolve()), "--", json.dumps(q)], capture_output=True, text=True, timeout=240)
+        r = subprocess.run([*equipo.suave(8), B, "-b", "--factory-startup", "-P", str(Path(__file__).resolve()), "--", json.dumps(q)], capture_output=True, text=True, timeout=240)
         l = [x for x in r.stdout.splitlines() if x.startswith("CARTELES")]
         if l and not l[0].endswith("ninguna"):  # con algo delante: se vuelve a mirar, más seguido, para saber cuándo se destapa
-            r = subprocess.run(["nice", "-n", "8", B, "-b", "--factory-startup", "-P", str(Path(__file__).resolve()), "--", json.dumps({**q, "mira": 30})], capture_output=True, text=True, timeout=240)
+            r = subprocess.run([*equipo.suave(8), B, "-b", "--factory-startup", "-P", str(Path(__file__).resolve()), "--", json.dumps({**q, "mira": 30})], capture_output=True, text=True, timeout=240)
             l = [x for x in r.stdout.splitlines() if x.startswith("CARTELES")]
         print(l[0] if l else f"FALLA {e.nombre}: " + (r.stdout + r.stderr)[-600:], f"· {N} fotogramas, {time.time() - t:.0f} s", flush=True)
 

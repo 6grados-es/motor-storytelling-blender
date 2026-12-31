@@ -1,5 +1,4 @@
-"""¿Está este Mac listo? Dice qué hay, qué falta y cómo se arregla. No instala ni cambia nada.      ./maqueta comprueba"""
-import re
+"""¿Está este ordenador listo? Dice qué hay, qué falta y cómo se arregla. No instala ni cambia nada.      ./maqueta comprueba"""
 import shutil
 import subprocess
 import sys
@@ -8,6 +7,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI / "motor"))
+import equipo as Q  # noqa: E402
 import rutas as R  # noqa: E402
 
 falta = []
@@ -20,18 +20,23 @@ def di(bien, que, arreglo="", obliga=True):
 
 
 r = lambda *a: subprocess.run([str(x) for x in a], capture_output=True, text=True)
-print("Motor storytelling Blender en este Mac")
-di(r("uname", "-sm").stdout.strip() == "Darwin arm64", "Mac con chip de Apple", "usa la gráfica y las cuentas de macOS")
+print(f"Motor storytelling Blender en {Q.NOMBRE}")
+if Q.WIN:
+    v = r("nvidia-smi", "-L").stdout.strip().split("\n")[0] if shutil.which("nvidia-smi") else ""
+    di(v, v.split("(UUID")[0].strip() or "tarjeta NVIDIA", "sin ella funciona, pero cortar y grabar las escenas tarda muchísimo más", obliga=False)
+else:
+    di(Q.MAC and Q.platform.machine() == "arm64", "Mac con chip de Apple", "Blender ya no funciona en los Mac con Intel")
 di(shutil.which("ffmpeg"), "ffmpeg", "./maqueta instala")
-di(shutil.which("swiftc"), "las herramientas de Apple", "xcode-select --install")
+if Q.MAC:
+    di(shutil.which("swiftc"), "las herramientas de Apple", "xcode-select --install")
 di(r(R.PY, "-c", "import cv2, numpy, scipy, PIL").returncode == 0, "las cuentas de imagen y sonido", "./maqueta instala")
 b = r(R.BLENDER, "--version").stdout.split("\n")[0] if Path(R.BLENDER).exists() else ""
 di(b, b or "Blender", "./maqueta instala")
 di(not b or b.startswith("Blender 5.3"), "la versión de Blender (los vídeos de referencia van con la 5.3)", "con otra puede cambiar algo la imagen: mira una escena antes de rodar", obliga=False)
-di(R.OIDO.exists() and r(R.OIDO, "-I", "-c", "import mlx_whisper").returncode == 0, "el oído, para cortar sin fallos", "./maqueta instala")
+di(R.OIDO.exists() and r(R.OIDO, "-I", "-c", "import mlx_whisper" if Q.CHIP else "import faster_whisper").returncode == 0, "el oído, para cortar sin fallos", "./maqueta instala")
 for d in ("cortes", "videos", "rodaje", "salida", "activos"):
     di((AQUI / d).is_dir(), f"la carpeta {d}", "./maqueta instala (¿está conectado el disco?)")
-di((AQUI / "tipos/HelveticaBold-local.ttf").exists(), "la letra de los letreros", "./maqueta instala")
+di(Q.WIN or (AQUI / "tipos/HelveticaBold-local.ttf").exists(), "la letra de los letreros", "./maqueta instala")
 L = [(t, n) for l in (AQUI / "activos.txt").read_text().splitlines() if l and l[0] != "#" for t, *q in [l.split()] for n in q]
 sin = [n for t, n in L if not (AQUI / "activos" / {"luz": f"luces/{n}.hdr", "modelo": f"modelos/{n}", "textura": f"texturas/{n}", "sitio": f"sitios/{n}.jpg"}[t]).exists()]
 di(not sin, f"los objetos y las texturas libres ({len(L)})", f"faltan {len(sin)}: ./maqueta instala")
@@ -44,7 +49,7 @@ di(n, f"tus canciones ({n})", "deja en canciones/ los .mp3 que tengas permiso de
 di(shutil.which("claude"), "la orden claude (el corte le pregunta sola)", "no hace falta: el corte deja la pregunta escrita y la contesta el Claude con el que estás hablando", obliga=False)
 libre = shutil.disk_usage(R.CASA if R.CASA.exists() else Path.home()).free / 1e9
 di(libre > 25, f"sitio: {libre:.0f} GB libres en {R.CASA}", 'un vídeo ocupa de 5 a 10 GB. Para usar un SSD, crea ajustes.json con {"taller": "/Volumes/MI-SSD/storytelling"} y repite ./maqueta instala', obliga=libre < 8)
-lib = re.search(r"(\d+)%", r("memory_pressure").stdout.split("percentage")[-1])
-di(lib and int(lib[1]) >= 35, f"memoria libre: {lib[1] if lib else '?'} %", "por debajo del 35 % el rodaje espera: cierra apps", obliga=False)
+lib = Q.memoria()
+di(lib >= 35, f"memoria libre: {lib} %", "por debajo del 35 % el rodaje espera: cierra programas", obliga=False)
 print("\nLISTO. Dile a Claude: «edita este vídeo», y arrástrale el fichero" if not falta else f"\nFALTA: {len(falta)}")
 sys.exit(bool(falta))

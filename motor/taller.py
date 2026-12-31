@@ -21,18 +21,40 @@ FPS = 30
 
 
 # ── arrancar ───────────────────────────────────────────────────────────
+def tipografia(f):
+    """Las letras de Apple no están en Windows: Georgia sí, con otro nombre, y en vez de Helvetica va una libre que es casi igual."""
+    f = str(f)
+    if os.path.exists(f):
+        return f
+    n, w = os.path.basename(f), os.path.join(os.environ.get("SystemRoot", "C:/Windows"), "Fonts")
+    q = {"Georgia.ttf": "georgia.ttf", "Georgia Bold.ttf": "georgiab.ttf", "Georgia Italic.ttf": "georgiai.ttf", "SuperClarendon.ttc": "georgiab.ttf"}.get(n)
+    return os.path.join(w, q) if q else str(Path(__file__).resolve().parent.parent / "tipos/TeXGyreHeros-Bold.otf")
+
+
+def tarjeta(p):
+    """Con qué se rueda aquí: la gráfica del Mac, la NVIDIA, la AMD o la Intel. Sin ninguna, el procesador, que va muchísimo más despacio."""
+    hay = {x[0] for x in p.get_device_types(bpy.context)}
+    for x in ("METAL", "OPTIX", "CUDA", "HIP", "ONEAPI"):
+        if x in hay:
+            p.compute_device_type = x
+            p.get_devices()
+            if any(d.type == x for d in p.devices):
+                return x
+    return "NONE"
+
+
 def limpia():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     s = bpy.context.scene
     s.render.engine = "CYCLES"
     p = bpy.context.preferences.addons["cycles"].preferences
-    p.compute_device_type = "METAL"
+    p.compute_device_type = tipo = tarjeta(p)
     # Sin esto, Blender compila un programa a medida de CADA escena antes de la primera foto: de 1 a 4 minutos con el Mac ocupado. El genérico ya está compilado y guardado.
     p.kernel_optimization_level = os.environ.get("OPTIMIZA", "OFF")
     p.get_devices()
     for d in p.devices:
-        d.use = d.type == "METAL"
-    s.cycles.device = "GPU"
+        d.use = d.type == tipo
+    s.cycles.device = "CPU" if tipo == "NONE" else "GPU"
     s.render.fps = FPS
     s.world = D.worlds.new("mundo")
     return s
@@ -318,7 +340,7 @@ def recorte(nombre, contornos, grueso, mat, en=(0, 0, 0), gira=(0, 0, 0), r=.000
 def letras(texto, fuente, alto, mat, en=(0, 0, 0), gira=(0, 0, 0), grueso=.0006, junta=1.0, centro=True):
     c = D.curves.new("letras", "FONT")
     c.body, c.size, c.extrude, c.space_character = texto, alto, grueso / 2, junta
-    c.font = D.fonts.load(str(fuente), check_existing=True)
+    c.font = D.fonts.load(tipografia(fuente), check_existing=True)
     c.align_x, c.align_y = ("CENTER" if centro else "LEFT"), "CENTER"
     return obj("letras", c, mat, en, gira)
 

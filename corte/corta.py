@@ -23,6 +23,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(AQUI), str(AQUI.parent / "motor")]
+import equipo  # noqa: E402
 import escucha  # noqa: E402
 import prepara  # noqa: E402
 import preguntas  # noqa: E402
@@ -44,7 +45,7 @@ Devuelve SOLO un JSON: {"hooks": ["…"], "cuerpo": ["…", "…"], "nombres": [
 
 
 def ff(*a):
-    subprocess.run([rutas.FFMPEG, "-nostdin", "-y", "-v", "error", *map(str, a)], check=True)
+    subprocess.run([rutas.FFMPEG, "-nostdin", "-y", "-v", "error", *equipo.ffmpeg(a)], check=True)
 
 
 def dura(f):

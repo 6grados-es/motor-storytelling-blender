@@ -12,6 +12,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(AQUI), str(AQUI.parent)]
+import equipo  # noqa: E402
 import taller as T  # noqa: E402
 
 q = json.loads(sys.argv[-1])
@@ -51,7 +52,7 @@ def esperan():
     """¿Hay alguien en la cola con una prueba corta? Entonces este rodaje se aparta: lo que falte se rueda en el arranque siguiente."""
     for x in Path(q["cola"]).glob("[0-9]*") if q.get("cola") else ():
         try:
-            os.kill(int(x.name), 0)
+            equipo.pregunta(int(x.name))
             return True
         except OSError:
             pass

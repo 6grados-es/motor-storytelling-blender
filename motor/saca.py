@@ -17,6 +17,7 @@ from pathlib import Path
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import audio  # noqa: E402
+import equipo  # noqa: E402
 import guion  # noqa: E402
 import monta  # noqa: E402
 import multiplica  # noqa: E402
@@ -27,7 +28,7 @@ BT = ["-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709"
 
 
 def ff(*a):
-    subprocess.run(["ffmpeg", "-y", "-v", "error", *map(str, a)], check=True)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", *equipo.ffmpeg(a)], check=True)
 
 
 def huella(v, t):
@@ -69,8 +70,7 @@ def procesos():
     import re
     if (CASA / ".a-medio-gas").exists():  # quien edita está usando el Mac: `touch .a-medio-gas`
         return 2
-    m = re.search(r"percentage: (\d+)", subprocess.run(["memory_pressure"], capture_output=True, text=True).stdout)
-    k = int(m.group(1)) if m else 0
+    k = equipo.memoria()
     return 5 if k >= 45 else 4 if k >= 36 else 3
 
 

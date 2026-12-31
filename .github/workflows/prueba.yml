@@ -1,0 +1,29 @@
+name: prueba en otros ordenadores
+on:
+  push: { branches: [windows] }
+permissions: { contents: read }
+concurrency: { group: prueba, cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/cache@v4
+        with: { path: "~/.cache/huggingface", key: oido-1 }
+      - name: instalar
+        run: time ./maqueta instala || { tail -60 instalar.log; exit 1; }
+      - name: repetir (tiene que saltarse lo que ya está)
+        run: time ./maqueta instala | tail -6
+      - name: las órdenes, desde bash, PowerShell y cmd
+        run: |
+          .venv/bin/python -B motor/rutas.py
+          .venv/bin/python -B -c "import sys, pathlib; print(sys.flags.utf8_mode, pathlib.Path('README.md').read_text()[:60], '¿ñ?')"
+          powershell -NoProfile -Command ".\maqueta.cmd escenas nada; .venv/bin/python -B -c 'print(1+1)'" || true
+          ./maqueta | head -5
+      - name: probar
+        run: time bash .github/ci/prueba.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: windows, path: "sale/**", retention-days: 3, if-no-files-found: ignore }
