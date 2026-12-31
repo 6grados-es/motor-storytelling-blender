@@ -31,7 +31,10 @@ TANDA = CODIGO / "voz"  # la receta de las versiones
 CANCIONES = Path(CFG.get("canciones") or CODIGO / "canciones").expanduser()
 _blender = [os.environ.get("BLENDER"), CFG.get("blender")]
 if WIN:
-    _blender += sorted((str(x) for x in (Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Blender Foundation").glob("Blender */blender.exe")), key=lambda x: ("5.3" in x, x), reverse=True) + ["C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"]
+    _p = CODIGO / "programas"  # lo que baja el instalador
+    if str(_p / "ffmpeg/bin") not in os.environ["PATH"] and (_p / "ffmpeg/bin").is_dir():
+        os.environ["PATH"] = str(_p / "ffmpeg/bin") + os.pathsep + os.environ["PATH"]
+    _blender += [str(_p / "blender/blender.exe")] + sorted((str(x) for x in (Path(os.environ.get("ProgramFiles", "C:/Program Files")) / "Blender Foundation").glob("Blender */blender.exe")), key=lambda x: ("5.3" in x, x), reverse=True) + ["C:/Program Files/Blender Foundation/Blender 5.3/blender.exe"]
 else:
     _blender += ["/Applications/Blender.app/Contents/MacOS/Blender", str(Path.home() / "Applications/Blender.app/Contents/MacOS/Blender")]
 BLENDER = next((x for x in _blender if x and Path(x).exists()), _blender[-1] if WIN else _blender[2])

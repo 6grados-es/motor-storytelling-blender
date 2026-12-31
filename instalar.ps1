@@ -1,4 +1,4 @@
-# Deja este PC listo. Una vez; se puede repetir, lo que ya está lo salta. No pide claves, ni cuentas, ni pagos, ni permisos de administrador.      ./maqueta instala
+﻿# Deja este PC listo. Una vez; se puede repetir, lo que ya está lo salta. No pide claves, ni cuentas, ni pagos, ni permisos de administrador.      ./maqueta instala
 $ErrorActionPreference = "Stop"; $ProgressPreference = "SilentlyContinue"
 [Console]::OutputEncoding = [Text.Encoding]::UTF8; $env:PYTHONUTF8 = "1"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
@@ -13,6 +13,14 @@ function Baja($url, $a, $huella) {
   if ($LASTEXITCODE -ne 0 -or -not (Test-Path $t)) { Mal "no se ha podido bajar $url. ¿Hay internet? Repite ./maqueta instala: sigue por donde iba" }
   if ($huella -and (Get-FileHash $t -Algorithm SHA256).Hash -ne $huella) { Remove-Item $t; Mal "lo bajado de $url no es lo que tenía que ser. Repite ./maqueta instala" }
   Move-Item -Force $t $a
+}
+function Abre($zip, $nombre, $prueba) {  # el tar de Windows, con su ruta: el que viene con Git no sabe abrir un .zip
+  $t = Join-Path $prog "abriendo-$nombre"; if (Test-Path $t) { Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory $t | Out-Null
+  & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $t
+  $d = Get-ChildItem $t -Directory | Select-Object -First 1
+  if (-not $d -or -not (Test-Path (Join-Path $d.FullName $prueba))) { Mal "no se ha podido abrir $zip. Bórralo y repite ./maqueta instala" }
+  if (Test-Path "$prog\$nombre") { Remove-Item -Recurse -Force "$prog\$nombre" }
+  Move-Item $d.FullName "$prog\$nombre"; Remove-Item -Recurse -Force $t; Remove-Item $zip
 }
 $log = Join-Path $PSScriptRoot "instalar.log"; "" | Out-File -Encoding utf8 $log
 Write-Host "Preparo este PC para el motor storytelling Blender"
@@ -47,13 +55,13 @@ if (-not (Test-Path "$prog\ffmpeg\bin\ffmpeg.exe")) {
   Baja "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip" "$prog\ffmpeg.zip" $null
   $h = (& curl.exe -sSL https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip.sha256) -join ""
   if ($h -and (Get-FileHash "$prog\ffmpeg.zip" -Algorithm SHA256).Hash -ne $h.Trim()) { Remove-Item "$prog\ffmpeg.zip"; Mal "ffmpeg no ha bajado bien. Repite ./maqueta instala" }
-  & tar.exe -xf "$prog\ffmpeg.zip" -C $prog; Get-ChildItem $prog -Directory -Filter "ffmpeg-*" | Select-Object -First 1 | Rename-Item -NewName "ffmpeg"; Remove-Item "$prog\ffmpeg.zip"
+  Abre "$prog\ffmpeg.zip" "ffmpeg" "bin\ffmpeg.exe"
 }
 $env:PATH = "$prog\ffmpeg\bin;$env:PATH"; Bien "ffmpeg"
 if (-not (Test-Path "$prog\blender\blender.exe")) {
   Aviso "bajo Blender (gratis, unos 400 MB)"
   Baja "https://download.blender.org/release/Blender5.3/blender-5.3.0-windows-x64.zip" "$prog\blender.zip" "3ac567a63d59d9934f7b9213bfb27ba05760e1fb366f8f55c381573ec3eabfa8"
-  & tar.exe -xf "$prog\blender.zip" -C $prog; Get-ChildItem $prog -Directory -Filter "blender-5*" | Select-Object -First 1 | Rename-Item -NewName "blender"; Remove-Item "$prog\blender.zip"
+  Abre "$prog\blender.zip" "blender" "blender.exe"
 }
 Bien "Blender 5.3"
 
