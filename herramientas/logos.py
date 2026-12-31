@@ -105,6 +105,7 @@ if __name__ == "__main__":
     if "bpy" in sys.modules or "--" in sys.argv:
         a = sys.argv[sys.argv.index("--") + 1:]; [suelto(a[0], m, "--prueba" in a) for m in a[1].split("+")] if "--suelto" in a else rueda(a[0], a[1].split("+"), "--prueba" in a)
     else:
+        import equipo  # noqa: E402
         import rutas
         os.environ.setdefault("CYCLES_CONCURRENT_STATES_MAX", "1048576")
-        sys.exit(subprocess.run(["nice", "-n", "10", rutas.BLENDER, "-b", "--factory-startup", "-P", __file__, "--", *sys.argv[1:]]).returncode)
+        sys.exit(subprocess.run([*equipo.suave(10), rutas.BLENDER, "-b", "--factory-startup", "-P", __file__, "--", *sys.argv[1:]]).returncode)

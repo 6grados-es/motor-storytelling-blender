@@ -1,7 +1,11 @@
-#!/bin/zsh
-# La orden del motor. Sin nada detrás, enseña lo que sabe hacer. La primera vez: ./maqueta instala
-cd "${0:A:h}" || exit 1
-export PATH="/opt/homebrew/bin:$PATH"  # recién puesto Homebrew, la Terminal aún no lo conoce
-[[ $1 == instala ]] && exec bash instalar.sh
-[[ -x .venv/bin/python ]] || { echo "Este Mac aún no está listo. Primero:  ./maqueta instala"; exit 1; }
-exec .venv/bin/python -B maqueta.py "$@"
+#!/bin/sh
+# La orden del motor, en Mac y en Windows. Sin nada detrás, enseña lo que sabe hacer. La primera vez: ./maqueta instala
+cd "$(dirname "$0")" || exit 1
+export PYTHONUTF8=1
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) P=.venv/Scripts/python.exe; Q=PC; [ "$1" = instala ] && exec powershell.exe -NoProfile -ExecutionPolicy Bypass -File instalar.ps1 ;;
+  *) P=.venv/bin/python; Q=Mac; export PATH="/opt/homebrew/bin:$PATH"  # recién puesto Homebrew, la Terminal aún no lo conoce
+     [ "$1" = instala ] && exec bash instalar.sh ;;
+esac
+[ -x "$P" ] || { echo "Este $Q aún no está listo. Primero:  ./maqueta instala"; exit 1; }
+exec "$P" -B maqueta.py "$@"

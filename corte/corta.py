@@ -15,6 +15,7 @@ Deja en cortes/VIDEO: corte.txt (el plan, para leerlo), tramos-oidos.txt (todos 
 """
 import argparse
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -23,6 +24,7 @@ from pathlib import Path
 AQUI = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path[:0] = [str(AQUI), str(AQUI.parent / "motor")]
+import equipo  # noqa: E402
 import escucha  # noqa: E402
 import prepara  # noqa: E402
 import preguntas  # noqa: E402
@@ -44,7 +46,7 @@ Devuelve SOLO un JSON: {"hooks": ["…"], "cuerpo": ["…", "…"], "nombres": [
 
 
 def ff(*a):
-    subprocess.run([rutas.FFMPEG, "-nostdin", "-y", "-v", "error", *map(str, a)], check=True)
+    subprocess.run([rutas.FFMPEG, "-nostdin", "-y", "-v", "error", *equipo.ffmpeg(a)], check=True)
 
 
 def dura(f):
@@ -134,6 +136,47 @@ def vista(B, F, P):
     ff("-i", p, "-filter_complex", fil, "-map", "[v]", "-map", "[a]", "-c:v", "h264_videotoolbox", "-b:v", "3M", "-c:a", "aac", B / "corte-revision.mp4")
 
 
+def como_el_guion(W, guion, pista=""):
+    """El oído escribe «idea» donde se dijo «IA». Los nombres propios y las siglas van como en el guion si lo oído se les parece. Lo demás se queda como se ha oído, porque quien habla puede salirse
+    del guion y los subtítulos son lo que dice: solo se avisa. Cambia `W` y devuelve los avisos."""
+    from difflib import SequenceMatcher
+    n = lambda x: "".join(tramos.norma(x))
+    G, N = [], {n(x) for x in re.split(r"[,;\s]+", pista) if x[:1].isupper() and n(x)}
+    for l in re.sub(r"(?m)^Hook \d+:", "", guion).split("\n"):
+        antes = "."
+        for x in l.split():
+            y = x.strip("¿¡\"'«»“”().,;:!?…")
+            if not n(x):
+                continue
+            if any(c.isupper() for c in y[1:]) or y[:1].isupper() and antes[-1] not in ".!?…:" and x[0] not in "¿¡«\"":
+                N.add(n(x))
+            G.append(x)
+            antes = x
+    a, b, avisos = [n(w["p"]) for w in W], [n(x) for x in G], []
+    for op, i, j, k, l in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "replace" and j - i == l - k <= 3:
+            for w, x, y, z in zip(W[i:j], G[k:l], a[i:j], b[k:l]):
+                r = SequenceMatcher(None, y, z).ratio()
+                if z in N and r >= .4:
+                    w["p"] = x
+                elif r >= .6 and not any(c.isdigit() for c in y + z):
+                    avisos.append(f"{w['t']:.2f} s: se oye «{w['p']}» y el guion dice «{x}»")
+    for w in W:
+        w["p"] = re.sub(r"[.,;:]+(?=[!?])|(?<=[!?])[.,]+", "", w["p"])
+    return avisos
+
+
+def escribe_bien(B, guion, pista):
+    """Las palabras de cada gancho y del cuerpo, con los nombres como en el guion."""
+    for A in (B, *(B.with_name(f"{B.name}-h{h}") for h in range(2, 6))):
+        f = A / "palabras.json"
+        if f.exists():
+            W = json.loads(f.read_text())
+            for x in como_el_guion(W, guion, pista or ""):
+                print(f"OJO, {A.name}, {x}. Se queda lo oído: si no es lo que dice, cámbialo en palabras.json")
+            f.write_text(json.dumps(W, ensure_ascii=False, indent=0))
+
+
 def del_tiron(P, quejas, guion):
     """Un solo gancho dicho del tirón con el cuerpo: todo se queda en el gancho y el cuerpo, vacío. El cuerpo empieza entonces en el segundo plano, que se ve y se oye igual. Si lo que
     falta es que el cuerpo no se grabó, no toca nada y la queja sigue. Cambia `P` y devuelve las quejas."""
@@ -170,6 +213,7 @@ def monta(n, B, F, guion, pista, a_mano, seco):
         return bool(p["quejas"])
     vista(B, F, H[1] + C)
     saca(B, F, H, C, pista, guion)
+    escribe_bien(B, guion, pista)
     import revisa
     return revisa.revisa(n)
 

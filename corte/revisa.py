@@ -51,15 +51,19 @@ def revisa(n):
     for g in [b for b in bl if b != "C"]:
         t, Q = 0.0, []
         for x in [x for x in P if x["bloque"] in ((g, "C") if g == "H1" else (g,))]:
-            Q.append(dict(a=x["in"], b=x["out"], t=t, bloque=g))
+            Q.append(dict(a=x["in"], b=x["out"], t=t, bloque=g, alarga=x.get("alarga")))
             t += x["out"] - x["in"]
-        m = onda.comprobar(Q, T, lambda a, b: [v for v, _ in onda.valles(e, a, b)], lambda x: onda.calla(e, x), lambda a, b: [v for v, _ in onda.vueltas(e, a, b)]) + onda.con_aire(Q, e)
+        m = onda.comprobar(Q, T, lambda a, b: [v for v, _ in onda.valles(e, a, b)], lambda x: onda.calla(e, x), lambda a, b: [v for v, _ in onda.vueltas(e, a, b)]) + onda.con_aire([q for q in Q if not q["alarga"]], e)
         mal += [f"{'' if g == 'H1' else f'gancho {g[1]}: '}{x}" for x in m]
         f = (B if g == "H1" else B.with_name(f"{n}-h{g[1]}")) / ("audio/corte.wav" if g == "H1" else "audio/hook.wav")
         if not f.exists():
             continue
         W = por_frases(f, t)
         oido, debe = tramos.norma(" ".join(w[0] for w in W)), tramos.norma(" ".join(x["frase"] for x in P if x["bloque"] in ((g, "C") if g == "H1" else (g,))))
+        fines, k = {}, 0  # en qué palabra acaba cada trozo
+        for x in [x for x in P if x["bloque"] in ((g, "C") if g == "H1" else (g,))]:
+            k += len(tramos.norma(x["frase"]))
+            fines[k] = x
         for op, a, z, c, d in SequenceMatcher(None, debe, oido, autojunk=False).get_opcodes():
             q, r = debe[a:z], oido[c:d]
             if op == "equal" or tramos.parecido(" ".join(q), " ".join(r)) > .7 and q and r:
@@ -69,6 +73,10 @@ def revisa(n):
                 if w and primera:
                     sueltas.append(dict(tramo=w["tramos"][0], quita=" ".join(r), lado="principio", por="muletilla", oido=True))
                 mal.append(f"MULETILLA: se oye «{' '.join(r)}» antes de «{' '.join(debe[a:a + 3])}»")
+                continue
+            if op == "delete" and z in fines and z - a < 3:
+                w = fines[z]
+                mal.append(f"FINAL PERDIDO {w['out']:.2f} del bruto: no se oye «{' '.join(q)}», lo último del trozo {w['tramos'][-1]}. Si de verdad falta, en eleccion.json: \"alarga\": [{{\"tramo\": {w['tramos'][-1]}, \"lado\": \"final\", \"segundos\": 0.3}}]")
                 continue
             x = f"debía sonar «{' '.join(debe[max(0, a - 2):z + 2])}» y suena «{' '.join(oido[max(0, c - 2):d + 2])}»"
             (mal if max(len(q), len(r)) >= 3 else nota).append(("SE OYE DISTINTO: " if max(len(q), len(r)) >= 3 else "oído distinto (una o dos palabras, puede ser el oído): ") + x)

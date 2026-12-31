@@ -657,5 +657,11 @@ _bien = _pl(("H1", "te enseño a pedirle cosas a la IA"), ("C", "primero le cuen
 ve("un corte con su cuerpo no se toca", (_CO.del_tiron(_bien, [], _gui), [x["bloque"] for x in _bien]), ([], ["H1", "C"]))
 _dos = _pl(("H1", "uno"), ("H2", "dos"))
 ve("con varios ganchos tampoco", (_CO.del_tiron(_dos, _vac, _gui), [x["bloque"] for x in _dos]), (_vac, ["H1", "H2"]))
+_w = lambda t: [dict(t=k * .3, f=k * .3 + .3, p=x) for k, x in enumerate(t.split())]; _lee = lambda W: " ".join(x["p"] for x in W)
+_a = _w("Así puedes usar la idea en tu negocio."); _CO.como_el_guion(_a, "Hook 1: Así puedes usar la IA en tu negocio.")
+ve("las siglas, como en el guion: «idea» era «IA»", _lee(_a), "Así puedes usar la IA en tu negocio.")
+_b = _w("Claudio tiene veinte modelos para el cliente."); _q = _CO.como_el_guion(_b, "Claude tiene treinta modelos para los clientes.", "Claude, WhatsApp")
+ve("el nombre de la pista sí, y lo que la persona dice distinto se queda como suena", _lee(_b), "Claude tiene veinte modelos para el cliente.")
+_c = _w("Le pregunté al chico y se lo llevé"); ve("un cambio de una palabra corriente solo se avisa", (len(_CO.como_el_guion(_c, "Le pregunto al chico y se lo llevo")), _lee(_c)), (2, "Le pregunté al chico y se lo llevé"))
 
 print(f"{HECHOS[0]} casos del corte, todos bien")

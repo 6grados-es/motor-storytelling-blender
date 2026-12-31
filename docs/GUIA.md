@@ -1,6 +1,6 @@
 # El motor, de principio a fin. Para Claude
 
-La persona y una escena hecha a medida se turnan, con una o dos palabras en pantalla y una sola canción debajo. Vertical, 1080x1920 a 30 fotogramas. Las escenas se construyen y se graban en 3D en el propio Mac, con Blender.
+La persona y una escena hecha a medida se turnan, con una o dos palabras en pantalla y una sola canción debajo. Vertical, 1080x1920 a 30 fotogramas. Las escenas se construyen y se graban en 3D en el propio ordenador, con Blender.
 
 ## Paso a paso
 
@@ -47,7 +47,7 @@ La persona y una escena hecha a medida se turnan, con una o dos palabras en pant
 
 `rueda` va en modo rápido: pocas muestras (8 de serie, `MUESTRAS=12` para los sitios), un solo Blender por escena y `motor/calma.py` quita el parpadeo después. `PRISA=1` pide la vez: entre escena y escena solo pasa una prueba corta. Las pruebas, a `ANCHO=360` (de serie); para juzgar el acabado, `ANCHO=720 MUESTRAS=48`.
 
-El motor cuida del Mac solo:
+El motor cuida del ordenador solo:
 
 - Una única grabación a la vez, a baja prioridad, dejando pasar antes las pruebas cortas.
 - No empieza con menos del 35 % de memoria libre. Si pasa una hora esperando, lo deja y lo dice.

@@ -1,5 +1,7 @@
 # Rodar en una gráfica alquilada (Vast.ai)
 
+(Está hecho para lanzarlo desde un Mac. Desde Windows no se ha probado.)
+
 Rodar las escenas es lo único que ahoga un Mac. Una tarjeta RTX 4090 alquilada por horas lo hace unas diez veces más rápido: de 0,2 a 0,4 segundos por foto, a unos 0,41 dólares la hora (diciembre de 2026). Sale a unos céntimos por vídeo.
 
 **Es opcional y cuesta dinero.** El motor entero funciona sin esto. Solo tiene sentido con varios vídeos a la vez o con prisa, y siempre que la persona lo pida. La cuenta, la tarjeta y cada pago los pone y los confirma ella: Claude no crea cuentas, no mete datos de pago y no alquila nada.

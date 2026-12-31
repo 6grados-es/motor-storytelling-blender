@@ -8,6 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 import cv2
+import equipo  # noqa: E402
 import nativo
 import numpy as np
 
@@ -166,7 +167,7 @@ class Look:
             f.parent.mkdir(parents=True, exist_ok=True)
             q = f.with_name(f".{os.getpid()}-{f.name}")
             np.save(q, t.reshape(4096, 4096, 4))
-            q.rename(f)
+            equipo.deja(q, f)
         return np.asarray(np.load(f, mmap_mode="r"))
 
     def color(self, im):

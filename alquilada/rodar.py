@@ -22,7 +22,6 @@ q = json.loads(Path(sys.argv[-1][1:]).read_text() if sys.argv[-1].startswith("@"
 
 def fuera():
     """En una máquina alquilada: la tarjeta NVIDIA en vez de Metal, y nada de seguir a medias. Sin tarjeta se para: rodar con el procesador sería pagar por nada."""
-    import inspect
     p = T.bpy.context.preferences.addons["cycles"].preferences
     tipo = None
     for x in ("OPTIX", "CUDA"):
@@ -34,10 +33,11 @@ def fuera():
             print("sin", x, e, flush=True)
     if tipo is None:
         raise RuntimeError("esta máquina no tiene ninguna tarjeta que Blender vea (ni OptiX ni CUDA)")
-    x = inspect.getsource(T.limpia)
-    if x.count('"METAL"') != 2:
-        raise RuntimeError("`taller.limpia` ha cambiado: hay que volver a mirar cómo se elige la tarjeta")
-    exec(compile(x.replace('"METAL"', repr(tipo)), "limpia", "exec"), T.__dict__)  # la misma función, con otra tarjeta
+    def esta(p):
+        p.compute_device_type = tipo
+        p.get_devices()
+        return tipo
+    T.tarjeta = esta
     print("TARJETA", tipo, ", ".join(d.name for d in p.get_devices_for_type(tipo) if d.type == tipo), flush=True)
 
     q["fichero"], q["sal"] = (str(Path(q[k]).resolve()) for k in ("fichero", "sal"))

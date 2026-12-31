@@ -5,6 +5,7 @@ from pathlib import Path
 import cv2, numpy as np
 AQUI = Path(__file__).resolve().parent
 sys.path.insert(0, str(AQUI.parent / "motor"))
+import equipo  # noqa: E402
 import audio, guion, letra, multiplica
 n, c = sys.argv[1], AQUI / sys.argv[2]
 shutil.rmtree(c, ignore_errors=True); (c / "planos").mkdir(parents=True)
@@ -21,7 +22,7 @@ for h in V.hooks:
     cap = cv2.VideoCapture(str(f))
     if h != V.primera:  # sus propios cortes y su hoja
         corto = c / f"{L}.mp4"
-        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", f, "-t", f"{V.dura_hook(h) + 2.5:.2f}", "-c:v", "h264_videotoolbox", "-b:v", "14M", "-c:a", "aac", corto], check=True)
+        subprocess.run(["ffmpeg", *equipo.ffmpeg(["-y", "-v", "error", "-i", f, "-t", f"{V.dura_hook(h) + 2.5:.2f}", "-c:v", "h264_videotoolbox", "-b:v", "14M", "-c:a", "aac", corto])], check=True)
         subprocess.run([sys.executable, "-B", AQUI / "mide.py", corto, c / L], check=True, stdout=subprocess.DEVNULL)
         corto.unlink()
     o.append(f"\n===== VERSIÓN {L} (hook {h}){' ENTERA' if h == V.primera else ', solo el arranque: después sigue el mismo cuerpo'} · canción: {getattr(V, 'musica', {}).get(h) or 'ninguna'}")
