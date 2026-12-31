@@ -1,6 +1,6 @@
 # De un vídeo corto a un vídeo acabado, sin tarjeta gráfica: poca calidad, pero por todos los pasos
 set -x; mkdir -p sale; H=.github/ci; FF=programas/ffmpeg/bin/ffmpeg; command -v $FF >/dev/null || FF=ffmpeg
-time ./maqueta prueba piezas/atrezzo.py prueba_haiku 0 2>&1 | tail -4; cp piezas/_pruebas/*.jpg sale/
+time ./maqueta prueba piezas/atrezzo.py prueba_haiku 0 2>&1 | grep -v '^Fra' | tail -60; cp piezas/_pruebas/*.jpg sale/
 $FF -v error -y -t 6.5 -i referencia/papel-2.mp4 -c:v libx264 -crf 12 -c:a aac -b:a 256k mini.mp4
 time ./maqueta corta mini --bruto mini.mp4 --ya-cortado 2>&1 | tail -15
 ls -la taller/cortes/mini taller/cortes/mini/planos taller/cortes/mini/mate; cat taller/cortes/mini/palabras.json | tr -d '\n' | cut -c1-900

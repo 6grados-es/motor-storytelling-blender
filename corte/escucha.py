@@ -46,8 +46,13 @@ except ImportError:
             M[m, donde] = WhisperModel(m, device=donde, compute_type="float16" if donde == "cuda" else "int8", cpu_threads=int(os.environ.get("OIDO_HILOS") or 0))
         return M[m, donde]
 
+    def onda(f):  # con el ffmpeg del motor: el lector de faster-whisper se rompe cada vez que cambia PyAV
+        import numpy as np, subprocess
+        o = subprocess.run([os.environ["ORDEN_FFMPEG"], "-nostdin", "-v", "error", "-i", f, "-vn", "-ac", "1", "-ar", "16000", "-f", "s16le", "-"], check=True, capture_output=True).stdout
+        return np.frombuffer(o, np.int16).astype(np.float32) / 32768
+
     def con(q, donde):
-        ps, _ = abre(q["modelo"][1], donde).transcribe(q["audio"], language=q["idioma"], initial_prompt=q["pista"], condition_on_previous_text=False, word_timestamps=True, beam_size=1, best_of=5)
+        ps, _ = abre(q["modelo"][1], donde).transcribe(onda(q["audio"]), language=q["idioma"], initial_prompt=q["pista"], condition_on_previous_text=False, word_timestamps=True, beam_size=1, best_of=5)
         ps = list(ps)
         return [p.text for p in ps], [(w.word, w.start, w.end) for p in ps for w in (p.words or [])]
 
@@ -105,7 +110,7 @@ def _pide(q):
         if not _P[0] or _P[0].poll() is not None:
             if not rutas.OIDO.exists():
                 raise NoOye("falta el oído: ./maqueta instala")
-            _P[0] = subprocess.Popen([str(rutas.OIDO), "-I", "-c", TRABAJADOR], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env={**os.environ, "HF_HUB_OFFLINE": "0" if vez == 2 else "1"})
+            _P[0] = subprocess.Popen([str(rutas.OIDO), "-I", "-c", TRABAJADOR], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env={**os.environ, "ORDEN_FFMPEG": str(rutas.FFMPEG), "HF_HUB_OFFLINE": "0" if vez == 2 else "1"})
             atexit.register(lambda p=_P[0]: p.poll() is None and p.kill())
         try:
             _P[0].stdin.write(json.dumps(q) + "\n")

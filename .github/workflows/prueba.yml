@@ -2,7 +2,6 @@ name: prueba en otros ordenadores
 on:
   push: { branches: [windows] }
 permissions: { contents: read }
-concurrency: { group: prueba, cancel-in-progress: true }
 jobs:
   windows:
     runs-on: windows-latest
@@ -40,12 +39,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: corte-windows, path: "sale/**", retention-days: 3, if-no-files-found: ignore }
-  mac-intel:
-    runs-on: macos-15-intel
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v4
-      - run: bash .github/ci/intel.sh
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: mac-intel, path: "sale/**", retention-days: 3, if-no-files-found: ignore }

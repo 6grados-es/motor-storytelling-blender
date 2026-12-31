@@ -1,7 +1,7 @@
 """El principio de un vídeo de ejemplo, para probar el motor en otros ordenadores."""
 from guion import E, P, Video
 
-BIEN = {"4": "cuatro", "Claudias": "Claudes", "Claudia?": "Claude?", "Claudio": "Claude"}
+BIEN = {"4": "cuatro", "Claudias": "Claudes", "Claudia?": "Claude?", "Claudio": "Claude", "Cloud?": "Claude?", "Cloud": "Claude", "Claude?": "Claude?"}
 arregla = lambda ws, h: [dict(w, p=BIEN.get(w["p"], w["p"])) for w in ws if BIEN.get(w["p"], w["p"])]
 V = Video(__file__, arregla)
 V.material = "papel"
