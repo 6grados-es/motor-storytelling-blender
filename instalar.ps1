@@ -14,10 +14,10 @@ function Baja($url, $a, $huella) {
   if ($huella -and (Get-FileHash $t -Algorithm SHA256).Hash -ne $huella) { Remove-Item $t; Mal "lo bajado de $url no es lo que tenía que ser. Repite ./maqueta instala" }
   Move-Item -Force $t $a
 }
-function Abre($zip, $nombre, $prueba) {  # el tar de Windows, con su ruta: el que viene con Git no sabe abrir un .zip
+function Abre($zip, $nombre, $prueba, $cual = "*") {  # el tar de Windows, con su ruta: el que viene con Git no sabe abrir un .zip
   $t = Join-Path $prog "abriendo-$nombre"; if (Test-Path $t) { Remove-Item -Recurse -Force $t }; New-Item -ItemType Directory $t | Out-Null
   & "$env:SystemRoot\System32\tar.exe" -xf $zip -C $t
-  $d = Get-ChildItem $t -Directory | Select-Object -First 1
+  $d = Get-ChildItem $t -Directory -Filter $cual | Select-Object -First 1
   if (-not $d -or -not (Test-Path (Join-Path $d.FullName $prueba))) { Mal "no se ha podido abrir $zip. Bórralo y repite ./maqueta instala" }
   if (Test-Path "$prog\$nombre") { Remove-Item -Recurse -Force "$prog\$nombre" }
   Move-Item $d.FullName "$prog\$nombre"; Remove-Item -Recurse -Force $t; Remove-Item $zip
@@ -37,14 +37,11 @@ if ($nvidia) { Bien "tarjeta NVIDIA" } else { Aviso "no veo una tarjeta NVIDIA: 
 # Python 3.12, solo para esta carpeta
 $py = $null
 foreach ($c in @("$prog\python\python.exe")) { if (Test-Path $c) { $py = $c } }
-if (-not $py -and (Get-Command py.exe -ErrorAction SilentlyContinue)) { $x = & py.exe -3.12 -c "import sys; print(sys.executable)" 2>$null; if ($LASTEXITCODE -eq 0 -and $x) { $py = "$x".Trim() } }
 if (-not $py) {
-  Aviso "instalo Python 3.12"
-  Baja "https://www.python.org/ftp/python/3.12.10/python-3.12.10-amd64.exe" "$prog\python-instala.exe" $null
-  $f = Get-AuthenticodeSignature "$prog\python-instala.exe"
-  if ($f.Status -ne "Valid" -or $f.SignerCertificate.Subject -notmatch "Python Software Foundation") { Mal "el instalador de Python no lleva su firma. No sigo" }
-  Start-Process -Wait "$prog\python-instala.exe" -ArgumentList "/quiet", "InstallAllUsers=0", "PrependPath=0", "Include_launcher=0", "Include_test=0", "Include_doc=0", "Shortcuts=0", "AssociateFiles=0", "TargetDir=`"$prog\python`""
-  $py = "$prog\python\python.exe"; if (-not (Test-Path $py)) { Mal "Python no se ha instalado. Bájalo de https://www.python.org/downloads/release/python-31210/ y repite ./maqueta instala" }
+  Aviso "bajo Python 3.12 (unos 15 MB)"  # el paquete oficial para llevarlo en una carpeta: no se instala en Windows ni cambia el que ya haya
+  Baja "https://www.nuget.org/api/v2/package/python/3.12.10" "$prog\python.zip" "0eb85c2dfccccf1b17352de4c397f69194035b7d37149eacc16f1147d93de3b8"
+  Abre "$prog\python.zip" "python" "python.exe" "tools"
+  $py = "$prog\python\python.exe"
 }
 Bien "Python"
 if (-not (Test-Path "$env:SystemRoot\System32\msvcp140.dll")) { Mal "el paquete de Visual C++ de Microsoft. Bájalo de https://aka.ms/vs/17/release/vc_redist.x64.exe, instálalo y repite ./maqueta instala" }

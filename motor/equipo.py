@@ -18,8 +18,15 @@ WIN, MAC = sys.platform == "win32", sys.platform == "darwin"
 CHIP = MAC and platform.machine() == "arm64" and os.environ.get("EQUIPO") != "otro"  # EQUIPO=otro: hace como que no lo es, para probarlo
 VISION = MAC and os.environ.get("EQUIPO") != "otro"  # la visión de macOS, que saca la silueta: también en los Mac con Intel
 NOMBRE = "este Mac" if MAC else "este PC"
-# Un vídeo en HDR (el iPhone graba así de serie), a color normal. En macOS lo hace el propio sistema; fuera, ffmpeg
-HDR = "zscale=tin=%s:min=bt2020nc:pin=bt2020:t=linear:npl=203,format=gbrpf32le,zscale=p=bt709,tonemap=tonemap=mobius:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p"
+
+
+def hdr(curva):
+    """Un vídeo en HDR (el iPhone graba así de serie), a color normal. En macOS lo hace el propio sistema; fuera, con esa misma conversión medida color a color y guardada en una tabla."""
+    t = Path(__file__).resolve().parent.parent / f"corte/hdr-{'pq' if curva == 'smpte2084' else 'hlg'}.cube"
+    f = str(t).replace("\\", "/").replace("'", "'\\\\\\''").replace(":", "\\:")
+    b = "flags=accurate_rnd+full_chroma_int+bicubic"
+    return (f"scale=in_color_matrix=bt2020:in_range=tv:out_range=pc:{b},format=gbrp16le,lut3d=file='{f}':interp=tetrahedral,scale=out_color_matrix=bt709:out_range=tv:{b},format=yuv420p,"
+            "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv")
 
 
 def suave(n):

@@ -68,7 +68,7 @@ def entrada(F):
     pre, f = [], []
     if q.get("color_transfer") in ("arib-std-b67", "smpte2084"):  # HDR (el iPhone lo graba así de serie): lo pasa a color normal el propio macOS
         if not equipo.VISION:  # fuera de macOS, con las cuentas de ffmpeg
-            return [], ",".join([equipo.HDR % q["color_transfer"]] + ([f"scale={PW}:{PH}:force_original_aspect_ratio=increase:flags=lanczos,crop={PW}:{PH},setsar=1"] if (w, h) != (PW, PH) else []) + [f"fps={FPS}"])
+            return [], ",".join([equipo.hdr(q["color_transfer"])] + ([f"scale={PW}:{PH}:force_original_aspect_ratio=increase:flags=lanczos,crop={PW}:{PH},setsar=1"] if (w, h) != (PW, PH) else []) + [f"fps={FPS}"])
         pre = ["-init_hw_device", "videotoolbox=vt", "-filter_hw_device", "vt"]
         f = ["format=p010le", "hwupload", "scale_vt=color_matrix=bt709:color_primaries=bt709:color_transfer=bt709", "hwdownload", "format=p010le", "setparams=colorspace=bt709:color_primaries=bt709:color_trc=bt709"]
     if (w, h) != (PW, PH):

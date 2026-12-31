@@ -6,9 +6,10 @@ jobs:
   windows:
     runs-on: windows-latest
     timeout-minutes: 120
-    defaults: { run: { shell: bash } }
+    defaults: { run: { shell: bash, working-directory: "Ana López/motor" } }  # una carpeta con espacio y tilde, como la de mucha gente
     steps:
       - uses: actions/checkout@v4
+        with: { path: "Ana López/motor" }
       - uses: actions/cache@v4
         with: { path: "~/.cache/huggingface", key: oido-1 }
       - name: instalar
@@ -27,4 +28,4 @@ jobs:
         run: bash .github/ci/prueba.sh
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: windows, path: "sale/**", retention-days: 3, if-no-files-found: ignore }
+        with: { name: windows, path: "Ana López/motor/sale/**", retention-days: 3, if-no-files-found: ignore }
