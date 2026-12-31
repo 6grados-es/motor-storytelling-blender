@@ -41,4 +41,4 @@ El manual completo, con consejos para grabar y qué hacer si algo falla, está e
 
 ## De quién es cada cosa
 
-Puedes usar el motor para tus vídeos y pasarle este enlace a quien quieras. No lo revendas. Los vídeos de `referencia/` son de la persona que sale en ellos y solo sirven para comparar: no se vuelven a publicar ni se usa su cara o su voz. Las letras de `tipos/` son libres, con su licencia al lado. Los objetos y texturas 3D son de Poly Haven, libres. Los logos son de sus marcas. Las canciones las pones tú.
+Puedes usar el motor para tus vídeos y pasarle este enlace a quien quieras. No lo revendas. Los vídeos de `referencia/` son de la persona que sale en ellos y solo sirven para comparar: no se vuelven a publicar ni se usa su cara o su voz. Las letras de `tipos/` son libres, con su licencia al lado. Los objetos y texturas 3D son de Poly Haven, libres. En Windows, la silueta la recortan MODNet (licencia Apache 2.0) y YuNet (MIT), que se bajan al instalar. Los logos son de sus marcas. Las canciones las pones tú.

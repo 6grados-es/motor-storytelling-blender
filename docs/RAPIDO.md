@@ -1,6 +1,6 @@
 # Que vaya rápido
 
-Medido en un MacBook con M5 y 16 GB. Lo que hacía lento el día no era el ordenador, era el orden.
+Medido en un MacBook con M5 y 16 GB; de Windows, lo que se sabe está al final. Lo que hacía lento el día no era el ordenador, era el orden.
 
 ## Lo que tarda cada cosa
 
@@ -41,3 +41,10 @@ Medido en un MacBook con M5 y 16 GB. Lo que hacía lento el día no era el orden
 ## Retocar en otro editor
 
 El fichero de `salida/VIDEO/entrega` ya está acabado y se puede publicar tal cual. Si la persona quiere tocarlo a mano en Edits, CapCut o el editor que use, lo importa como un vídeo normal. No hace falta para nada de lo que hace el motor.
+
+## En Windows
+
+- **Con tarjeta NVIDIA** el corte y el rodaje van en ella. No está medido todavía en un PC de verdad: apunta aquí lo que tarde el primero.
+- **Sin tarjeta NVIDIA**, medido en un ordenador de cuatro núcleos (31-12-2026): el oído tarda de 15 a 25 segundos por escucha, y cortar un minuto de grabación son unas 180 escuchas. Recortar la silueta, de 1,5 a 2 fotogramas por segundo. Díselo a la persona antes de empezar, y propón un bruto corto, sin tomas de sobra.
+- Todo lo oído queda guardado: si se corta la luz o se cierra Claude, repetir la orden sigue por donde iba.
+- Pintar va sin las cuentas en C (`motor/nativo.m` es de Mac): la misma imagen, unas tres veces más despacio.

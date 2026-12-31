@@ -59,7 +59,7 @@ def red():
         for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "CPUExecutionProvider"):  # de una en una y sin plan B: si no, llena la pantalla de avisos que parecen un fallo
             if n is None and p in ort.get_available_providers():
                 try:
-                    n = ort.InferenceSession(m, providers=[p]); n.disable_fallback()
+                    n = ort.InferenceSession(m, providers=[p], enable_fallback=False)
                 except Exception:
                     n = None
         e = n.get_inputs()[0].name

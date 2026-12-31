@@ -43,7 +43,7 @@ except ImportError:
     def abre(m, donde):
         if (m, donde) not in M:
             M.clear()  # uno a la vez: cada uno ocupa de 1,5 a 3 GB
-            M[m, donde] = WhisperModel(m, device=donde, compute_type="float16" if donde == "cuda" else "int8", cpu_threads=int(os.environ.get("OIDO_HILOS") or 0))
+            M[m, donde] = WhisperModel(m, device=donde, compute_type="float16" if donde == "cuda" else "int8", cpu_threads=int(os.environ.get("OIDO_HILOS") or max(4, min(12, (os.cpu_count() or 4) // 2))))  # sin decírselo usa cuatro aunque haya más
         return M[m, donde]
 
     def onda(f):  # con el ffmpeg del motor: el lector de faster-whisper se rompe cada vez que cambia PyAV

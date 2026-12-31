@@ -18,7 +18,7 @@ Lanza `./maqueta comprueba` antes de nada. Si no dice LISTO:
 - **Las órdenes son las mismas**, escritas igual, desde la herramienta Bash (Git para Windows): `./maqueta …` y `.venv/bin/python -B …`. Desde PowerShell, `.\maqueta.cmd …`. Si no tienes Bash, pídele que instale https://git-scm.com/downloads/win y que vuelva a abrir Claude.
 - El instalador baja Python, ffmpeg y Blender a `programas/`, sin tocar el sistema ni pedir permisos de administrador. Lo que va mal queda en `instalar.log`.
 - **Mira si hay tarjeta NVIDIA** (lo dice `./maqueta comprueba`). Sin ella, el corte y la grabación van con el procesador y un vídeo puede llevar un día entero: díselo antes de empezar. Lo que más ahorra es `ANCHO=540` al rodar, o una gráfica alquilada (`docs/GRAFICA-ALQUILADA.md`, solo si lo pide).
-- `./tanda` y `alquilada/` están hechos para Mac. En Windows los vídeos se sacan de uno en uno con `./maqueta saca`.
+- `./tanda`, `herramientas/parcial.sh` y `alquilada/` están hechos para Mac. En Windows los vídeos se sacan de uno en uno con `./maqueta saca`, que no repite lo que no ha cambiado.
 - La silueta la saca `corte/silueta.py`, que deja dentro lo que la persona tiene delante pegado (el micro, el portátil). Es normal: en esas zonas no se apaga el fondo.
 - Es una versión nueva. Si algo falla en Windows y no en lo que cuentan los manuales, casi seguro es una de estas cosas: una ruta, un programa de Mac o un fichero abierto por otro proceso. Todo lo que cambia de un sistema a otro está en `motor/equipo.py`.
 
