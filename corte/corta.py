@@ -134,10 +134,22 @@ def vista(B, F, P):
     ff("-i", p, "-filter_complex", fil, "-map", "[v]", "-map", "[a]", "-c:v", "h264_videotoolbox", "-b:v", "3M", "-c:a", "aac", B / "corte-revision.mp4")
 
 
+def del_tiron(P, quejas, guion):
+    """Un solo gancho dicho del tirón con el cuerpo: todo se queda en el gancho y el cuerpo, vacío. El cuerpo empieza entonces en el segundo plano, que se ve y se oye igual. Si lo que
+    falta es que el cuerpo no se grabó, no toca nada y la queja sigue. Cambia `P` y devuelve las quejas."""
+    c = [w for f in tramos.frases(guion, "C") for w in f]
+    if len(P) < 2 or {x["bloque"] for x in P} != {"H1"} or c and tramos.parecido(c, tramos.norma(" ".join(x["frase"] for x in P))) < .6:
+        return quejas
+    for x in P[1:]:
+        x["bloque"] = "C"
+    return [q for q in quejas if q != "C: está vacío"]
+
+
 def monta(n, B, F, guion, pista, a_mano, seco):
     """El plan, lo que se enseña de él y, si no es en seco, los planos, la vista y la revisión de oído."""
     p = tramos.plan(str(F), guion, B, a_mano=a_mano)
     P = p["planos"]
+    p["quejas"] = del_tiron(P, p["quejas"], guion)
     H = {int(b[1:]): [x for x in P if x["bloque"] == b] for b in sorted({x["bloque"] for x in P if x["bloque"] != "C"})}
     C = [x for x in P if x["bloque"] == "C"]
     (B / "plan.json").write_text(json.dumps(p, ensure_ascii=False, indent=1))

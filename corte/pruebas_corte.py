@@ -645,4 +645,17 @@ def _apuntada(nota):
     with _mk4.patch.multiple(_SBr4, **de): _SPc.texto_dicho(dict(N="x", oir="bruto", guion=__file__, els=[], pistas=[], oidas=[]), P)
     return [w["t"] for p in sorted(P, key=lambda p: p["a"]) for w in p["ws"]]
 
+# 31-12-2026 (un bruto sin guion escrito): el gancho y el principio del cuerpo dichos sin parar entraban todos en el gancho, el cuerpo se quedaba vacío y el corte se paraba
+import corta as _CO
+_pl = lambda *q: [dict(bloque=b, frase=t) for b, t in q]
+_tiron = _pl(("H1", "te enseño a pedirle cosas a la IA"), ("H1", "primero le cuentas quién eres"), ("H1", "y después le dices qué quieres")); _vac = ["C: está vacío", "otra"]
+_gui = "Hook 1: Te enseño a pedirle cosas a la IA.\nPrimero le cuentas quién eres.\nY después le dices qué quieres."
+ve("gancho y cuerpo dichos del tirón: el corte sigue", (_CO.del_tiron(_tiron, _vac, _gui), [x["bloque"] for x in _tiron]), (["otra"], ["H1", "C", "C"]))
+_solo = _pl(("H1", "te enseño a pedirle cosas a la IA"), ("H1", "te va a cambiar la vida"))
+ve("pero si el cuerpo no está grabado, se sigue avisando", (_CO.del_tiron(_solo, _vac, _gui), [x["bloque"] for x in _solo]), (_vac, ["H1", "H1"]))
+_bien = _pl(("H1", "te enseño a pedirle cosas a la IA"), ("C", "primero le cuentas quién eres"))
+ve("un corte con su cuerpo no se toca", (_CO.del_tiron(_bien, [], _gui), [x["bloque"] for x in _bien]), ([], ["H1", "C"]))
+_dos = _pl(("H1", "uno"), ("H2", "dos"))
+ve("con varios ganchos tampoco", (_CO.del_tiron(_dos, _vac, _gui), [x["bloque"] for x in _dos]), (_vac, ["H1", "H2"]))
+
 print(f"{HECHOS[0]} casos del corte, todos bien")
