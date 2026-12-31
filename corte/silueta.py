@@ -3,12 +3,14 @@
     .venv/bin/python -B corte/silueta.py VIDEO SALIDA.gray CARA.txt          lo mismo que silueta.swift y con el mismo formato (540x960, un byte por punto; la caja en tanto por uno)
 """
 import hashlib
+import os
 import sys
 import urllib.request
 from pathlib import Path
 
-import cv2
-import numpy as np
+os.environ.setdefault("OPENCV_LOG_LEVEL", "ERROR")  # antes de abrir cv2: sus avisos parecen fallos
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "motor"))
 import rutas  # noqa: E402
@@ -52,13 +54,18 @@ def red():
     m = modelo("modnet.onnx")
     try:
         import onnxruntime as ort
-        ort.set_default_logger_severity(3)
-        hay = [p for p in ("CUDAExecutionProvider", "DmlExecutionProvider") if p in ort.get_available_providers()]
-        n = ort.InferenceSession(m, providers=[*hay, "CPUExecutionProvider"])
+        ort.set_default_logger_severity(4)
+        n = None
+        for p in ("CUDAExecutionProvider", "DmlExecutionProvider", "CPUExecutionProvider"):  # de una en una y sin plan B: si no, llena la pantalla de avisos que parecen un fallo
+            if n is None and p in ort.get_available_providers():
+                try:
+                    n = ort.InferenceSession(m, providers=[p]); n.disable_fallback()
+                except Exception:
+                    n = None
         e = n.get_inputs()[0].name
         return lambda x: n.run(None, {e: x})[0]
     except Exception:  # sin onnxruntime, o con una tarjeta que no puede
-        n = cv2.dnn.readNetFromONNX(m)
+        n = cv2.dnn.readNetFromONNX(np.fromfile(m, np.uint8))  # leído con Python: en Windows, OpenCV no abre rutas con tildes
 
         def pasa(x):
             n.setInput(x)
@@ -68,7 +75,7 @@ def red():
 
 def saca(video, gris, cara):
     pasa, V = red(), cv2.VideoCapture(str(video))
-    busca = cv2.FaceDetectorYN.create(modelo("yunet.onnx"), "", (270, 480), .6)
+    busca = cv2.FaceDetectorYN.create("onnx", np.fromfile(modelo("yunet.onnx"), np.uint8), np.array([], np.uint8), (270, 480), .6)
     cajas, M, antes, mueve, veces, lum = [], [], None, np.zeros((H, W), np.float32), np.zeros((H, W), np.float32), None
     while True:
         ok, im = V.read()
