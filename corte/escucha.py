@@ -37,8 +37,9 @@ except ImportError:
         import glob, site
         for d in glob.glob(os.path.join(site.getsitepackages()[-1], "nvidia", "*", "bin")):
             os.add_dll_directory(d); os.environ["PATH"] = d + os.pathsep + os.environ["PATH"]
+    import faster_whisper.transcribe as FT
     from faster_whisper import WhisperModel
-    M = {}
+    M, RELLENA = {}, FT.pad_or_trim
 
     def abre(m, donde):
         if (m, donde) not in M:
@@ -52,7 +53,11 @@ except ImportError:
         return np.frombuffer(o, np.int16).astype(np.float32) / 32768
 
     def con(q, donde):
-        ps, _ = abre(q["modelo"][1], donde).transcribe(onda(q["audio"]), language=q["idioma"], initial_prompt=q["pista"], condition_on_previous_text=False, word_timestamps=True, beam_size=1, best_of=5)
+        x = onda(q["audio"])
+        # Whisper escucha siempre 30 s, aunque el trozo dure uno. Con el procesador eso es casi todo el tiempo: a los trozos cortos se les dan 10 s, y tarda la tercera parte
+        largo = 1000 if donde == "cpu" and len(x) <= 8 * 16000 and not os.environ.get("OIDO_ENTERO") else 3000
+        FT.pad_or_trim = lambda a, length=largo, **k: RELLENA(a, length, **k)
+        ps, _ = abre(q["modelo"][1], donde).transcribe(x, language=q["idioma"], initial_prompt=q["pista"], condition_on_previous_text=False, word_timestamps=True, beam_size=1, best_of=5)
         ps = list(ps)
         return [p.text for p in ps], [(w.word, w.start, w.end) for p in ps for w in (p.words or [])]
 

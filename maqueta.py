@@ -1,6 +1,6 @@
 """maqueta: la edición con maquetas filmadas. Todo en local: ni cuentas, ni cuotas, ni pagos.   ./maqueta ORDEN …
 
-  instala · comprueba                deja este Mac listo · dice qué hay y qué falta
+  instala · comprueba                deja este ordenador listo · dice qué hay y qué falta
   ejemplo VIDEO                      copia a videos/ uno de los diecisiete de ejemplo
   corta VIDEO --bruto X.MOV [--guion g.txt]   del vídeo en bruto al corte, sin fallos: lo oye, elige las tomas buenas, quita trabones y lo revisa (corta -h)
   revisa-corte VIDEO                 vuelve a oír el corte entero y dice qué está mal
@@ -120,7 +120,7 @@ class Turno:
             time.sleep(5)
             n += 1
         if shutil.disk_usage("/").free < 8 * 2**30:  # norma del autor: con menos de 8 GB en el Mac se para
-            raise SystemExit("quedan menos de 8 GB en el Mac: lo dejo")
+            raise SystemExit("quedan menos de 8 GB en el disco del sistema: lo dejo")
         Turno.ultimo = self
 
     def __exit__(self, *a):
@@ -391,7 +391,7 @@ def saca(n, *hs):
 
 
 def instala():
-    """Deja este Mac listo. Se puede repetir."""
+    """Deja este ordenador listo. Se puede repetir."""
     return subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(AQUI / "instalar.ps1")] if equipo.WIN else ["bash", str(AQUI / "instalar.sh")]).returncode
 
 

@@ -21,6 +21,8 @@ jobs:
           .venv/bin/python -B -c "import sys, pathlib; print(sys.flags.utf8_mode, pathlib.Path('README.md').read_text()[:60], '¿ñ?')"
           powershell -NoProfile -Command ".\maqueta.cmd escenas nada; .venv/bin/python -B -c 'print(1+1)'" || true
           (./maqueta || true) | sed -n 1,5p
+      - name: un vídeo en HDR
+        run: bash .github/ci/hdr.sh
       - name: probar
         run: bash .github/ci/prueba.sh
       - uses: actions/upload-artifact@v4

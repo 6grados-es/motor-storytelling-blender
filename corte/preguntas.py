@@ -1,6 +1,6 @@
 """Las preguntas que el corte le hace a Claude: qué tramos entran. Dos maneras, y elige sola:
 
-  1. Si en este Mac está la orden `claude` y con sesión, se lo pregunta ella y sigue.
+  1. Si en este ordenador está la orden `claude` y con sesión, se lo pregunta ella y sigue.
   2. Si no, deja la pregunta escrita en `preguntas/` y para. El Claude que está editando la lee, escribe su respuesta (solo el JSON) al lado y vuelve a lanzar la misma orden, que sigue por donde iba.
 
 Cada respuesta se guarda con su pregunta: relanzar no vuelve a preguntar lo ya contestado. PREGUNTA_A_MANO=1 fuerza la segunda.
@@ -22,7 +22,7 @@ _SIN = [False]
 
 
 def _orden():
-    return shutil.which("claude") or next((str(p) for p in (Path.home() / ".local/bin/claude", Path("/opt/homebrew/bin/claude"), Path.home() / ".claude/local/claude") if p.exists()), None)
+    return shutil.which("claude") or next((str(p) for p in (Path.home() / ".local/bin/claude", Path.home() / ".local/bin/claude.exe", Path("/opt/homebrew/bin/claude"), Path.home() / ".claude/local/claude") if p.exists()), None)
 
 
 def _json(t):
