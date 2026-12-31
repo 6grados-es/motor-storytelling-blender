@@ -620,6 +620,11 @@ def plan(bruto, guion, carpeta, a_mano=False):
     R, notas = recortes(bruto, e, T, d, txt, tapa); q = [*q, *(x for x in notas if x.endswith(SE_QUEDA))]
     P = [{"bloque": nom, "in": a, "out": b, "tramos": ids, "frase": " ".join(txt[i] for i in ids)} for nom, el in bloques(d) for a, b, ids in onda.planos(T, el, D, R)]
     P = onda.sin_aire(P, e)
+    for x in d.get("alarga") or []:   # una palabra dicha muy bajito que el borde se comía: se abre a mano, en segundos
+        for p in P:
+            if int(x.get("tramo", -1)) in p["tramos"]:
+                s = min(1.0, abs(float(x.get("segundos") or 0.2)))
+                p.update(alarga=True, **({"in": round(max(0, p["in"] - s), 3)} if str(x.get("lado")).startswith("p") else {"out": round(min(D, p["out"] + s), 3)}))
     for r in d.get("recortes") or []:   # la frase de un plano recortado no lleva lo quitado: con ella se compara luego lo que suena
         for p in P:
             i = int(r.get("tramo", -1))

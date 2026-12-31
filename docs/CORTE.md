@@ -52,6 +52,7 @@ Se abre `eleccion.json`, se cambian los números mirando `tramos-oidos.txt` y se
 ```
 
 - Quitar algo de dentro de un trozo: `"recortes": [{"tramo": 14, "quita": "¿vale?", "lado": "final", "por": "muletilla"}]`. Solo del principio o del final.
+- Alargar un borde: `"alarga": [{"tramo": 2, "lado": "final", "segundos": 0.3}]`. Vale `principio` o `final`, un segundo como mucho.
 - **Un trabón que solo se ve al final, ya montado**: `V.quita = [(desde, hasta)]` en el guion del vídeo, en segundos del corte. Quita imagen y voz a la vez y no obliga a grabar nada. Los segundos los traduce `.venv/bin/python -B herramientas/oye.py VIDEO 1 DESDE HASTA`: se le dan los del vídeo acabado y a `V.quita` va la columna «del tramo».
 
 ## Qué significa cada MAL
@@ -64,6 +65,7 @@ Se abre `eleccion.json`, se cambian los números mirando `tramos-oidos.txt` y se
 | PLANO CORTO | Menos de 0,41 s: se ve como un parpadeo | Se une con el de al lado o se quita |
 | FRASE REPETIDA, ARRANQUE EN FALSO | Se oye dos veces | Se quita la primera |
 | SE OYE DISTINTO | Lo que suena no es lo elegido, tres palabras o más | **Se oye ese segundo.** A veces es el oído y a veces un trozo que sobra o falta |
+| FINAL PERDIDO | La última palabra de un trozo no se oye: casi siempre se dijo muy bajito y el borde se la come | Se alarga ese borde (arriba) y se vuelve a oír. Si estaba, se deja |
 | NO ESTÁ GRABADO | El guion lo dice y la persona no | Se le dice a la persona. No se inventa |
 
 Una **nota** de una o dos palabras suele ser el oído escribiendo distinto («son risas», «sonrisas»). Se mira por encima.
@@ -72,6 +74,8 @@ Una **nota** de una o dos palabras suele ser el oído escribiendo distinto («so
 
 - **La transcripción se come los trabones.** «Cada vino en… cada vino vendido por la web» salía escrito una sola vez. Por eso cada trozo se oye suelto y también a los dos lados de cada parón.
 - **La bocanada de aire de antes de hablar** pasaba por voz y el plano empezaba hasta 0,8 s antes. Ahora se busca la voz plena y el punto más bajo antes de ella.
+- **Los nombres mal escritos.** El oído ponía «idea» por «IA». Los nombres y las siglas van ahora como en el guion si se parecen. Lo demás se queda como suena, por si la persona se sale del guion, y sale un OJO con el segundo: míralo.
+- **La última palabra, dicha muy bajito.** «Salga bien» se quedaba en «salga» y pasaba por una nota. Ahora es un MAL.
 - **Las eses finales** se cortaban al quitar el aire. Se dejan 0,18 s para la «s», la «f» y la «p» flojas.
 - **El «¿vale?» de en medio de una frase** no lo veía nadie, porque al oír la frase entera desaparece. Se buscan las palabras sueltas entre dos silencios cortos.
 - **Lo que está a medias al final de un trozo** («compártelo con quien creas que le…»). Si queda voz detrás de la última palabra oída, se oye ese final suelto.
