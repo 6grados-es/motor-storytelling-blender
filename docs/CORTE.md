@@ -7,7 +7,7 @@ Es lo primero y lo que más se nota si sale mal. Este corte ha pasado por decena
 Quien edita bien corta **mirando la onda, no la transcripción**. Si la voz va seguida, no se ha equivocado. Si se equivoca, para y vuelve, y se ve un silencio. La transcripción miente en los segundos (hasta casi uno) y «arregla» las frases: escribe una vez lo que se dijo dos.
 
 1. **La onda parte la grabación de silencio a silencio** (`onda.py`). El umbral sale de cada grabación, así que da igual el micro. Un borde nunca cae dentro de una palabra: se dejan 0,03 s antes de la voz y 0,05 después.
-2. **Cada trozo se oye suelto, y también con sus vecinos** (`escucha.py`, Whisper large-v3 en el Mac). Suelto se oyen los trabones que la frase entera esconde. Junto se entienden las palabras cortas.
+2. **Cada trozo se oye suelto, y también con sus vecinos** (`escucha.py`, Whisper large-v3 en el propio ordenador). Suelto se oyen los trabones que la frase entera esconde. Junto se entienden las palabras cortas.
 3. **Claude elige números de trozo, nunca segundos** (`tramos.py`). Por eso no puede partir una palabra ni meter un silencio. Gana siempre la última vez que se dijo algo entero.
 4. **El código revisa lo elegido** y vuelve a preguntar lo que ve raro, hasta tres veces: algo dicho dos veces, una toma mejor más adelante, media frase fuera, una muletilla suelta, un gancho en el sitio de otro.
 5. **Se quitan arranques en falso y muletillas** solo donde hay un sitio limpio, comprobándolo de oído. Si no lo hay, no se toca y se dice.

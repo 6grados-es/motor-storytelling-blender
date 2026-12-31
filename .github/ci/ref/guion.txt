@@ -1,0 +1,17 @@
+Hook 1: ¿A que no sabes que existen cuatro Claudes dentro de Claude?
+Claude tiene cuatro modelos, imagínatelo como personas.
+Haiku es un chaval de 15 años que ejecuta cosas pero no tiene mucho conocimiento.
+Sonnet es un estudiante que se graduó de una universidad.
+Opus es el modelo que ya trabajó y tiene experiencia, entonces resuelve prácticamente todo.
+Pero si es que hace falta un experto, ya Mythos o Fable, que es el modelo más avanzado que tiene Anthropic.
+Cuanto más alto es el modelo, muchos más tokens gasta por tarea.
+Así que piénsalo como lo harías en la vida real.
+Unas slides bien hechas: Opus, requiere experiencia.
+Que mire tu calendario y te diga recordatorios: con Sonnet, más de sobra.
+Tienes que hacer una aplicación: Opus, pero le colocas el modo Advisor, que es que si es que se pierde o quiere mejorar, llame a Fable, que es el experto, que le diga mejoras.
+Opus ejecuta y Fable corrige.
+¿Y por qué no usar Fable directamente?
+Porque tendrías la misma aplicación que con Opus y Fable como Advisor, pero te gastarías muchísimo más dinero.
+Es que si tú sabes cuándo usar cada modelo, no quemas tokens, tío.
+Eso es importantísimo.
+Y si quieres aprender más, IA humana, sencilla y segura.

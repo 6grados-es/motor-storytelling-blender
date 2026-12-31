@@ -2,22 +2,31 @@
 
 Estás en una carpeta que convierte un vídeo en bruto de una persona hablando a cámara en un vídeo vertical acabado: el corte limpio y, a cada idea, una escena en 3D hecha a medida (papel, madera o arquitectura) que la enseña, con la letra palabra a palabra. Tú eres quien edita. La persona que te habla solo te da el bruto y mira el resultado: **no le pidas que sepa de código, de Blender ni de terminal**. Habla claro y corto, en su idioma, sin nombres de ficheros salvo cuando tenga que abrir uno.
 
-Todo pasa en su Mac. Su cara, su voz y su grabación no salen de él. Nada de cuentas, claves ni pagos.
+Todo pasa en su ordenador, un Mac o un PC con Windows. Su cara, su voz y su grabación no salen de él. Nada de cuentas, claves ni pagos.
 
-## Lo primero, siempre: ¿está este Mac listo?
+## Lo primero, siempre: ¿está este ordenador listo?
 
 Lanza `./maqueta comprueba` antes de nada. Si no dice LISTO:
 
-1. Explícale en cuatro líneas lo que va a pasar, antes de instalar: que hace falta **Blender** (gratis, es lo que fabrica las escenas), unas herramientas gratuitas y un oído que se baja una vez (unos 5 GB en total, 15 GB libres), que tarda de 10 a 40 minutos según su internet y que **no hace falta Edits, CapCut ni ningún otro editor**. Espera su sí.
-2. `./maqueta instala`, en segundo plano, y espera a que acabe. Se puede repetir: sigue por donde iba. Si pone **FALTA**, al lado va lo que hay que hacer. Las contraseñas del Mac las escribe la persona en su Terminal, nunca tú.
+1. Explícale en cuatro líneas lo que va a pasar, antes de instalar: que hace falta **Blender** (gratis, es lo que fabrica las escenas), unas herramientas gratuitas y un oído que se baja una vez (unos 5 GB en total, 15 GB libres; en Windows, 20), que tarda de 10 a 40 minutos según su internet y que **no hace falta Edits, CapCut ni ningún otro editor**. Espera su sí.
+2. `./maqueta instala`, en segundo plano, y espera a que acabe. Se puede repetir: sigue por donde iba. Si pone **FALTA**, al lado va lo que hay que hacer. Las contraseñas las escribe la persona en su Terminal, nunca tú.
 3. Otra vez `./maqueta comprueba` hasta que diga LISTO. Las canciones son opcionales: `canciones/LEEME.md`. **Pregúntale si tiene alguna** que pueda usar: sin ninguna, el vídeo sale solo con la voz y los efectos.
 4. Si va justo de disco o pide usar uno externo: crea `ajustes.json` con `{"taller": "/Volumes/DISCO/storytelling"}`, copia ahí lo que haya en `taller/` y lanza otra vez `./maqueta instala`.
+
+### Si es Windows
+
+- **Las órdenes son las mismas**, escritas igual, desde la herramienta Bash (Git para Windows): `./maqueta …` y `.venv/bin/python -B …`. Desde PowerShell, `.\maqueta.cmd …`. Si no tienes Bash, pídele que instale https://git-scm.com/downloads/win y que vuelva a abrir Claude.
+- El instalador baja Python, ffmpeg y Blender a `programas/`, sin tocar el sistema ni pedir permisos de administrador. Lo que va mal queda en `instalar.log`.
+- **Mira si hay tarjeta NVIDIA** (lo dice `./maqueta comprueba`). Sin ella, el corte y la grabación van con el procesador y un vídeo puede llevar un día entero: díselo antes de empezar. Lo que más ahorra es `ANCHO=540` al rodar, o una gráfica alquilada (`docs/GRAFICA-ALQUILADA.md`, solo si lo pide).
+- `./tanda` y `alquilada/` están hechos para Mac. En Windows los vídeos se sacan de uno en uno con `./maqueta saca`.
+- La silueta la saca `corte/silueta.py`, que deja dentro lo que la persona tiene delante pegado (el micro, el portátil). Es normal: en esas zonas no se apaga el fondo.
+- Es una versión nueva. Si algo falla en Windows y no en lo que cuentan los manuales, casi seguro es una de estas cosas: una ruta, un programa de Mac o un fichero abierto por otro proceso. Todo lo que cambia de un sistema a otro está en `motor/equipo.py`.
 
 ## Cuando te dé un vídeo
 
 **Antes del primero, lee entero `docs/HISTORIAL.md`**: todos los fallos que ya ha tenido este motor y cómo se arreglaron.
 
-Haz el recorrido entero sin pararte a preguntar en cada paso. Solo pregunta si falta algo que no puedes decidir tú. Al empezar, dile qué vas a hacer y que un vídeo de un minuto son unas horas de trabajo de su Mac, casi todo grabando escenas.
+Haz el recorrido entero sin pararte a preguntar en cada paso. Solo pregunta si falta algo que no puedes decidir tú. Al empezar, dile qué vas a hacer y que un vídeo de un minuto son unas horas de trabajo de su ordenador, casi todo grabando escenas.
 
 **1. El corte.** `./maqueta corta NOMBRE --bruto "RUTA"`, en segundo plano, que tarda de 5 a 15 minutos (y `--guion guion.txt` si tiene el texto; `--pista "Marca, Nombre"` con los nombres propios que se dicen). Lee `docs/CORTE.md` antes de la primera vez.
 - Si sale con el código 3, te ha dejado una pregunta escrita: la lees entera, escribes la respuesta donde dice y lanzas la misma orden.
@@ -47,7 +56,7 @@ Haz el recorrido entero sin pararte a preguntar en cada paso. Solo pregunta si f
 - **Lo aprobado no se rehace.** Un cambio pedido se hace, y nada más que ese cambio.
 - **Un MAL no se esconde**: se arregla o se dice.
 - **Si algo lleva una hora sin avanzar, se para** y se cuenta.
-- **Un solo proceso pesado a la vez.** El motor hace cola solo. Si la persona está usando el Mac, `touch .a-medio-gas` lo frena y borrarlo lo suelta.
+- **Un solo proceso pesado a la vez.** El motor hace cola solo. Si la persona está usando el ordenador, `touch .a-medio-gas` lo frena y borrarlo lo suelta.
 - Antes de cambiar `corte/onda.py`, `corte/arranques.py` o `corte/tramos.py`: `.venv/bin/python -B corte/pruebas_corte.py` antes y después. Cada caso es un fallo que ya pasó.
 
 ## Aprender

@@ -19,7 +19,7 @@ Para ti, que vas a usarlo. No hace falta saber de vídeo ni de ordenadores. Lo t
 | «Edita este vídeo», y arrastras el fichero. Si tienes el guion, lo pegas | Oye la grabación entera, elige las tomas buenas y quita trabones, silencios y muletillas |
 | Miras el corte y dices si falta o sobra algo | Lo corrige |
 | «Adelante» | Elige el material (papel, madera o arquitectura) y construye una escena para cada idea |
-| Si quieres, eliges tú: «hazlo en papel» | Las graba en tu Mac, monta el vídeo y lo compara con los de referencia hasta que está bien |
+| Si quieres, eliges tú: «hazlo en papel» | Las graba en tu ordenador, monta el vídeo y lo compara con los de referencia hasta que está bien |
 | Miras el vídeo | Cambia lo que le digas |
 
 Cosas que puedes pedirle:
@@ -33,13 +33,13 @@ Cosas que puedes pedirle:
 
 ## Cuánto tarda
 
-En un MacBook con M5 y 16 GB: el corte, de 5 a 15 minutos. Pensar y construir las escenas, de una a tres horas. Grabarlas, una hora aproximadamente por cada minuto de vídeo. Montarlo, unos minutos. En un Mac más antiguo, bastante más.
+En un MacBook con M5 y 16 GB: el corte, de 5 a 15 minutos. Pensar y construir las escenas, de una a tres horas. Grabarlas, una hora aproximadamente por cada minuto de vídeo. Montarlo, unos minutos. En un Mac más antiguo, bastante más. En Windows depende de la tarjeta gráfica: con una NVIDIA RTX debería ir igual o más rápido, y sin ella, muchísimo más lento.
 
 El primer vídeo es el más lento. A partir del segundo Claude reutiliza lo que ya ha construido.
 
-## Que el Mac no se queje
+## Que el ordenador no se queje
 
-- Enchufado, con la tapa abierta y sin entrar en reposo (Ajustes, Pantalla de bloqueo, Apagar la pantalla: Nunca, mientras trabaja).
+- Enchufado, con la tapa abierta y sin entrar en reposo (en Mac, Ajustes, Pantalla de bloqueo, Apagar la pantalla: Nunca; en Windows, Configuración, Sistema, Inicio/apagado y batería, Suspender: Nunca). Solo mientras trabaja.
 - Cierra lo que no uses, sobre todo el navegador con muchas pestañas. Si queda poca memoria, el motor espera en vez de bloquearte el ordenador.
 - Si el disco va justo, dile a Claude: «guarda el trabajo en mi disco externo».
 
@@ -47,17 +47,17 @@ El primer vídeo es el más lento. A partir del segundo Claude reutiliza lo que 
 
 | Qué pasa | Qué hacer |
 |---|---|
-| Dice **FALTA** al preparar el Mac | Al lado pone qué falta. Dile a Claude «sigue con la instalación» |
+| Dice **FALTA** al preparar el ordenador | Al lado pone qué falta. Dile a Claude «sigue con la instalación» |
 | «No se puede abrir porque proviene de un desarrollador no identificado» | Ajustes, Privacidad y seguridad, y abajo **Abrir igualmente** |
 | El corte se ha comido una frase o ha dejado una repetida | Dile cuál y en qué segundo. Lo cambia en un minuto |
 | Una palabra sale mal escrita | Dile cuál es y cómo se escribe |
 | Lleva mucho rato con lo mismo | «¿Cómo vas?». Si lleva una hora parado, «para y dime qué pasa» |
-| Se ha cerrado Claude o el Mac a mitad | Ábrelo en la misma carpeta y di «sigue con el vídeo». Nada de lo grabado se pierde |
+| Se ha cerrado Claude o el ordenador a mitad | Ábrelo en la misma carpeta y di «sigue con el vídeo». Nada de lo grabado se pierde |
 | Se queda sin uso de tu plan de Claude | Espera a que se renueve y di «sigue». Lo hecho está guardado |
 
 ## Lo que es tuyo y lo que no
 
-Tus vídeos, tu voz y tu cara no salen de tu Mac. Lo que escribe Claude pasa por tu cuenta de Claude, como cualquier conversación.
+Tus vídeos, tu voz y tu cara no salen de tu ordenador. Lo que escribe Claude pasa por tu cuenta de Claude, como cualquier conversación.
 
 Los objetos y las texturas 3D son de Poly Haven, libres también para uso comercial. Las letras que vienen en `tipos/` son libres. Los logos que salen en las escenas son de sus marcas: úsalos solo para nombrarlas. Las canciones las pones tú. Los vídeos de `referencia/` son de la persona que sale en ellos y están solo para comparar: no los publiques ni uses su imagen.
 

@@ -1,0 +1,7 @@
+== GANCHO 1: 1 planos, 2.3 s
+       0.01     2.32  «¿A que no sabes que existen 4 Claudias dentro de Claudia?»   trozos 0
+== CUERPO: 3 planos, 52.7 s
+       2.58    40.05  «Claudio tiene cuatro modelos, imagínatelo como personas. Haiku es un chaval de 15 años que ejecuta cosas pero no tiene mucho conocimiento. Sonid A. es un estudiante que se graduó de una universidad. Opus es el modelo que ya trabajó y tiene experiencia. experiencia, entonces resuelve prácticamente todo. Pero si es que hace falta un medio... experto ya más afable, que es el modelo más avanzado que tiene Antropi. Cuanto más alto es el modelo, muchos más... tokens gasta por tarea. Así que piénsalo. como lo harías en la vida real. Unas slides bien hechas opus. requiere experiencia. Que mire tu calendario y te diga recordatorios. con sonido más de sobra Tienes que hacer una aplicación. Opus. pero le colocas el modo Advisor qué es, que si es que se pierde o quiere mejorar. Ya me ha... fábricas el expo»   trozos 1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28
+      40.36    52.23  «que le diga mejor Opus ejecuta. Fable y corrige ¿Y por qué no surfable directamente? Porque... ¿Tendrías la misma aplicación que con Opus y Fable como Advisor? pero te gastarías muchísimo más dinero Es que si tú sabes cuándo usar cada modelo, no quemas tokens, tío.»   trozos 29,30,31,32,33,34,35,36
+      52.52    55.86  «Eso es importantísimo. Y si quieres aprender más, ya, humana, sencilla y segura.»   trozos 37,38
+QUITADO: tramo 29: arranque en falso fuera, queda desde 40.36
